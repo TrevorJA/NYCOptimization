@@ -34,7 +34,7 @@ def _load_policies(formulation: str) -> tuple[np.ndarray, bool]:
         ``(dvs, baseline_policy)``: the ``(n_solutions, n_vars)`` matrix and whether
         it is the current FFMP policy alone (``baseline``) rather than a ``.ref`` set.
     """
-    from src.formulations import get_baseline_values, get_bounds
+    from src.formulations import get_baseline_values, get_n_objs, get_n_vars
 
     spec = os.environ.get("NYCOPT_CHUNK_POLICIES", "baseline")
     if spec == "baseline":
@@ -43,8 +43,8 @@ def _load_policies(formulation: str) -> tuple[np.ndarray, bool]:
     if not ref.exists():
         raise FileNotFoundError(f"NYCOPT_CHUNK_POLICIES='{spec}' is neither 'baseline' nor a file.")
     from src.load.reference_set import load_reference_set
-    n_vars = len(get_bounds(formulation)[0])
-    dvs, _objs = load_reference_set(ref, n_vars)
+    dvs, _objs = load_reference_set(ref, get_n_vars(formulation),
+                                    n_objs=get_n_objs())
     return np.atleast_2d(np.asarray(dvs, dtype=float)), False
 
 

@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from config import (
     OUTPUTS_DIR, REEVAL_ENSEMBLE_SPEC,
-    derive_slug, get_n_vars,
+    derive_slug, get_n_objs, get_n_vars,
     active_scenario_name, run_output_dir,
 )
 from src.load.reference_set import load_reference_set
@@ -120,8 +120,8 @@ def reevaluate_mpi(
                 f"Reference set not found for formulation '{formulation}' "
                 f"(scenario='{scenario}', slug='{slug}'). Looked at: {ref_file}"
             )
-        n_vars = get_n_vars(formulation)
-        dv_data, _ = load_reference_set(ref_file, n_vars)
+        dv_data, _ = load_reference_set(ref_file, get_n_vars(formulation),
+                                        n_objs=get_n_objs())
         n_solutions = dv_data.shape[0]
         if max_solutions > 0:
             n_solutions = min(n_solutions, max_solutions)

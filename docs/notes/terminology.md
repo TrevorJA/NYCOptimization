@@ -52,6 +52,12 @@
 
 **Delivery factor.** The absolute multiplier on the Decree allocation that the Pywr-DRB model consumes per drought level (model parameters `{level}_factor_delivery_{nyc,nj}`). A decoded quantity, never a decision variable: the simulation wrapper converts allocation reductions to delivery factors before handoff.
 
+**Flow-target reduction.** A flow-target decision variable (`{montague,trenton}_flow_target_reduction_*`): the additional fractional reduction of the gauge's normal flow target applied on entry to a drought stage, read on the month-weighted mean of the stage's monthly factor row. Stage-wise increments in the form of the allocation reductions; the row mean at a stage is 1 minus the running sum of reductions, so the mean target never rises from one stage to the next.
+
+**Flow-target factor.** The monthly multiplier on the normal flow target that the Pywr-DRB model consumes per drought level (model parameters `{level}_factor_mrf_{delMontague,delTrenton}`). A decoded quantity, never a decision variable, capped at 1.
+
+**Conservation releases.** The scheduled reservoir releases of FFMP Tables 4a to 4g. Held at the FFMP baseline (Table 4a base rates times the default daily profiles) for every policy; never decision variables.
+
 ## Style rules
 
 1. All `_pct` quantities are 0-1 fractions (repo-wide rule).

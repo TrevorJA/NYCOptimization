@@ -56,10 +56,8 @@ GROUPS = {
                 "plateau shift (fraction of capacity); timing shift (days)"),
     "spill":   ("Spill-mitigation releases",
                 "multiplier on the flood-zone release schedule"),
-    "release": ("NYC reservoir minimum releases",
-                "seasonal multiplier on the release schedule"),
     "tgt":     ("Flow-target reductions",
-                "multiplier on the drought-level flow-target factor"),
+                "added reduction per drought level (fraction of the normal target)"),
     "other":   ("Other decision variables", ""),
 }
 
@@ -93,9 +91,7 @@ def describe_variable(name: str) -> tuple:
         return "zones", f"{_zone(m[1])} timing", " d"
     if m := re.fullmatch(r"flood_release_scale_(l\w+?)_(\w+)", name):
         return "spill", f"{_zone(m[1])}, {m[2].capitalize()}", ""
-    if m := re.fullmatch(r"mrf_profile_scale_(\w+)", name):
-        return "release", m[1].capitalize(), ""
-    if m := re.fullmatch(r"mrf_target_scale_(\w+?)_(level\w+)", name):
+    if m := re.fullmatch(r"(montague|trenton)_flow_target_reduction_(L\w+)", name):
         return "tgt", f"{m[1].capitalize()}, {_zone(m[2])}", ""
     return "other", name, ""
 

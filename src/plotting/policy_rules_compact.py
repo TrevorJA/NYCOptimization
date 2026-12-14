@@ -19,7 +19,9 @@ Panels (lettered in this order in both builders):
         over zones L2-L5 (annual mean of the monthly factors)
     (e) combined NYC scheduled minimum release vs month, one curve per zone
         L1c-L5 in the zone colours of (a); L1a and L1b release at the
-        spill-mitigation rates of (b), several times this panel's range
+        spill-mitigation rates of (b), several times this panel's range.
+        These conservation releases are held at the FFMP baseline (no
+        decision variables), so every policy draws the same curves
 
 Encoding contract: the candidate policy is solid (dark bar), the baseline
 FFMP dashed with hollow markers (light grey bar). Hue is reserved for

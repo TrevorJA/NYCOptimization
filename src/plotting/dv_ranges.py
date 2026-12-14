@@ -40,7 +40,8 @@ _FAMILY_LABELS = {
     "nj":    "NJ alloc.",
     "zone":  "Storage-zone boundary shifts",
     "flood": "Flood release scales",
-    "mrf":   "MRF profile / target scales",
+    "montague": "Montague target",
+    "trenton":  "Trenton target",
 }
 
 

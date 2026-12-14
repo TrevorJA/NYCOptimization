@@ -82,17 +82,18 @@ REFRESH = os.environ.get("NYCOPT_ENSOBJDYN_REFRESH", "").strip() in ("1", "true"
 # Storage-conservative contrast levers (identical to the single-trace suite so
 # the two are directly comparable): release less toward the Montague/Trenton
 # flow targets and enter conservation zones at higher storage.
-_CONTRAST_MRF_SCALE = 0.80    # mrf_target_scale_* multiplier (baseline 1.0)
-_CONTRAST_ZONE_VSHIFT = 0.03  # zone_vshift_* additive offset, frac of capacity (baseline 0.0)
+_CONTRAST_TARGET_REDUCTION = 0.05  # added to every *_flow_target_reduction_* stage increment
+_CONTRAST_ZONE_VSHIFT = 0.03       # zone_vshift_* additive offset, frac of capacity (baseline 0.0)
 
 
 def build_contrast_dv(formulation: str = FORMULATION) -> np.ndarray:
     """Interpretable storage-conservative perturbation of the FFMP baseline.
 
-    Lowers the downstream flow-target scaling and raises the storage-zone
-    boundary curves so the system holds more NYC storage at the cost of
-    downstream Decree flow (and delivery). Values are clamped to the formulation
-    bounds; delivery/flood DVs stay at baseline.
+    Reduces the Montague and Trenton flow targets by a further 5 % of the
+    normal target at each drought stage (15 % in total at L5) and raises the
+    storage-zone boundary curves so the system holds more NYC storage at the
+    cost of downstream Decree flow (and delivery). Values are clamped to the
+    formulation bounds; delivery/flood DVs stay at baseline.
 
     Args:
         formulation: Formulation name.
@@ -104,8 +105,8 @@ def build_contrast_dv(formulation: str = FORMULATION) -> np.ndarray:
     lower, upper = get_bounds(formulation)
     dv = get_baseline_values(formulation).astype(float).copy()
     for i, name in enumerate(names):
-        if name.startswith("mrf_target_scale_"):
-            dv[i] = _CONTRAST_MRF_SCALE
+        if "_flow_target_reduction_" in name:
+            dv[i] += _CONTRAST_TARGET_REDUCTION
         elif name.startswith("zone_vshift_"):
             dv[i] = _CONTRAST_ZONE_VSHIFT
     return np.clip(dv, lower, upper)

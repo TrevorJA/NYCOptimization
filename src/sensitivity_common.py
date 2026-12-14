@@ -136,7 +136,7 @@ def sample_feasible_dvs(formulation: str, seed: int, n_samples: int, *,
     those with zero violation on the DV-space formal Borg constraints
     (``src.simulation.compute_constraint_violations``; the post-simulation
     ``nyc_reliability_floor`` is not applied). Rejection from uniform draws
-    is exactly uniform on the feasible region. Random 36-DV vectors are ~1%
+    is exactly uniform on the feasible region. Random DV vectors are ~1%
     feasible, so expect ~100x oversampling.
 
     Args:

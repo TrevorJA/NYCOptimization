@@ -70,6 +70,16 @@ RETIRED_TERMS: dict[str, str] = {
         "{level}_factor_delivery_* parameter names are unaffected.",
     "nj_drought_factor":
         "nj_allocation_reduction_* (see nyc_drought_factor)",
+    # Conservation releases are fixed at the FFMP baseline, and the flow-target
+    # variables are stage-wise reductions in the form of the diversion
+    # reductions (decision_variables.md).
+    "mrf_profile_scale":
+        "nothing: conservation releases are held at the FFMP baseline "
+        "schedules (Table 4a base rates x default daily profiles)",
+    "mrf_target_scale":
+        "{montague,trenton}_flow_target_reduction_* (stage-wise ADDITIONAL "
+        "reduction DVs, decoded to monthly flow-target factors by cumulative "
+        "subtraction from 1.0)",
     "delivery_monotonicity":
         "deleted -- monotonicity is structural under the non-negative "
         "allocation-reduction DVs; flood_zone_ordering is the only DV-space "

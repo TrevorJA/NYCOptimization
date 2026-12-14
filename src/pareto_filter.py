@@ -157,9 +157,9 @@ def filter_reference_set(set_file, formulation: str = "ffmp",
     from src.formulations import get_n_vars, get_obj_names, get_obj_directions
     from src.load.reference_set import load_reference_set
 
-    n_vars = get_n_vars(formulation)
-    dv, obj = load_reference_set(Path(set_file), n_vars)
     obj_names = get_obj_names()
+    dv, obj = load_reference_set(Path(set_file), get_n_vars(formulation),
+                                 n_objs=len(obj_names))
     directions = get_obj_directions()
     natural = to_natural(obj, directions)
     mask = acceptability_mask(natural, obj_names, floors, ceilings)

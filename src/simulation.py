@@ -82,21 +82,6 @@ _ZONE_LEVELS = ["level1b", "level1c", "level2", "level3", "level4", "level5"]
 _NYC_RESERVOIRS_OPT = ["cannonsville", "pepacton", "neversink"]
 _DOWNSTREAM_LOCS = ["delMontague", "delTrenton"]
 
-# Day-of-year windows for the seasonal MRF profile-scaling DVs (the
-# monthly flow-target tables use the matching month lists in
-# _apply_flow_target_scaling). These are the FFMP's OWN season definitions
-# from the Tables 4a-4g headers — winter Dec 1-Mar 31, spring Apr 1-May 31,
-# summer Jun 1-Aug 31, fall Sep 1-Nov 30 — indexed as calendar dates on the
-# 366-column (leap-year) daily profiles. The FFMP's finer date bins nest
-# inside these seasons, so seasonally scaled schedules only ever step on
-# the FFMP's own bin edges.
-_SEASON_DOY_RANGES = {
-    "winter": list(range(336, 367)) + list(range(1, 92)),
-    "spring": list(range(92, 153)),
-    "summer": list(range(153, 245)),
-    "fall": list(range(245, 336)),
-}
-
 # Below this baseline peak-to-trough span a storage curve is treated as flat
 # (no plateaus to remap); the two vertical shifts collapse to one offset.
 _ZONE_FLAT_EPS = 1e-9
@@ -429,10 +414,11 @@ def _apply_ffmp_params(config, params: dict):
     Maps flat DV parameters to NYCOperationsConfig.update_*() methods.
     Method signatures verified against pywrdrb source (nyc_operations_config.py).
     """
-    # MRF baselines are fixed at the FFMP defaults (config.constants values
-    # from the pywrdrb constants CSV) — not DVs. Montague/Trenton baseline
-    # targets are 1954-Decree quantities, likewise fixed; only the
-    # drought-zone adjustment factors are optimized (below).
+    # Conservation releases are fixed at the FFMP defaults (the MRF baselines
+    # in config.constants and the default daily factor profiles) — not DVs.
+    # Montague/Trenton baseline targets are 1954-Decree quantities, likewise
+    # fixed; only the drought-stage flow-target reductions are optimized
+    # (below).
 
     # Delivery constraints: factor arrays have 7 elements for levels 1a, 1b,
     # 1c, 2, 3, 4, 5. The DVs are stage-wise allocation reductions (decode rule
@@ -500,15 +486,13 @@ def _apply_ffmp_params(config, params: dict):
                for level in zone_levels}
     _apply_zone_shifts(config, vshifts_lower, vshifts_upper, tshifts)
 
-    # MRF seasonal profile scaling (conservation zones only), then
-    # flood-zone (L1a/L1b) release scaling on the still-pristine flood rows.
-    # The flood_max_release_{res}_cfs constants (FFMP Table 5) are fixed —
-    # no update_flood_limits call.
-    _apply_mrf_profile_scaling(config, params)
+    # Flood-zone (L1a/L1b) release scaling; the conservation-zone rows stay
+    # at their defaults. The flood_max_release_{res}_cfs constants (FFMP
+    # Table 5) are fixed — no update_flood_limits call.
     _apply_flood_release_scaling(config, params)
 
-    # Downstream flow-target factor scaling (Montague/Trenton, per level)
-    _apply_flow_target_scaling(config, params)
+    # Stage-wise flow-target reductions (Montague/Trenton, per drought stage)
+    _apply_flow_target_reductions(config, params)
 
     # Stash salt-front DV-derived options for downstream model-dict patching.
     _stash_salt_front_options(config, params)
@@ -521,8 +505,8 @@ def _apply_nzone_ffmp_params(config, params: dict):
     build_nzone_config(). DV names use zone_{i} naming; missing DV keys fall
     back to the interpolated defaults already stored in config.constants.
     """
-    # MRF baselines fixed at defaults; Montague/Trenton targets Decree-fixed
-    # (as in the base path).
+    # Conservation releases fixed at defaults; Montague/Trenton targets
+    # Decree-fixed (as in the base path).
 
     # Delivery constraints — decode stage-wise allocation reductions into
     # factor arrays (see _apply_ffmp_params). A level is reduction-decoded
@@ -569,13 +553,12 @@ def _apply_nzone_ffmp_params(config, params: dict):
                for level in storage_levels_nz}
     _apply_zone_shifts(config, vshifts_lower, vshifts_upper, tshifts)
 
-    # MRF seasonal scaling (conservation zones only), then flood-zone
-    # release scaling. Table 5 flood caps stay at their constants.
-    _apply_mrf_profile_scaling(config, params)
+    # Flood-zone release scaling; conservation-zone rows stay at their
+    # defaults and the Table 5 flood caps at their constants.
     _apply_flood_release_scaling(config, params)
 
-    # Downstream flow-target factor scaling (Montague/Trenton, per level)
-    _apply_flow_target_scaling(config, params)
+    # Stage-wise flow-target reductions (Montague/Trenton, per drought stage)
+    _apply_flow_target_reductions(config, params)
 
     # Stash salt-front DV-derived options for downstream model-dict patching.
     _stash_salt_front_options(config, params)
@@ -650,58 +633,6 @@ def _apply_zone_shifts(config, vshifts_lower: dict,
     config.storage_zones_df = zones
 
 
-def _apply_mrf_profile_scaling(config, params: dict):
-    """Apply seasonal scaling to MRF daily factor profiles.
-
-    Operates on config.mrf_factors_daily_df. The DataFrame is loaded from
-    ffmp_reservoir_operation_daily_profiles.csv (index_col='profile') which
-    contains both storage zone rows and MRF factor rows. This function
-    scales all rows EXCEPT the flood-zone (L1a/L1b) reservoir release rows,
-    which are controlled exclusively by the flood_release_scale_* DVs
-    (_apply_flood_release_scaling). Storage zone rows are also scaled but
-    unaffected in practice because config.storage_zones_df is a separate
-    copy that was already modified by _apply_zone_shifts.
-
-    NOTE: In pywrdrb from_defaults(), mrf_factors_daily_df is initialized
-    as storage_zones_df.copy(). Both reference the same CSV. This is the
-    pywrdrb design — the daily profiles CSV contains all profile types
-    (zone thresholds and MRF factors) indexed by the 'profile' column.
-    """
-    season_ranges = _SEASON_DOY_RANGES
-    mrf_factors = config.mrf_factors_daily_df.copy()
-
-    # Flood zones = drought level indices below flood_conservation_boundary
-    # (= 2): level1a/level1b for standard FFMP, zone_0/zone_1 for N-zone.
-    drought_levels, _ = _config_levels(config)
-    flood_rows = {f"{lev}_factor_mrf_{res}"
-                  for lev in drought_levels[:2] for res in _NYC_RESERVOIRS_OPT}
-    scalable = ~mrf_factors.index.isin(flood_rows)
-
-    # The DataFrame columns are date strings (e.g. "1-Jan") or DOY integers,
-    # NOT including a "doy" column (index_col='profile' was used at load).
-    # Filter defensively in case future versions add metadata columns.
-    numeric_or_date_cols = [c for c in mrf_factors.columns
-                           if c not in ("doy", "profile", "type")]
-
-    if len(numeric_or_date_cols) < 365:
-        import warnings
-        warnings.warn(
-            f"mrf_factors_daily_df has only {len(numeric_or_date_cols)} data columns "
-            f"(expected 365-366). Columns: {mrf_factors.columns.tolist()[:5]}... "
-            f"MRF seasonal scaling may not work correctly. Verify the CSV structure "
-            f"of ffmp_reservoir_operation_daily_profiles.csv."
-        )
-
-    for season, doy_range in season_ranges.items():
-        scale = params[f"mrf_profile_scale_{season}"]
-        # Map day-of-year to column indices (DOY is 1-indexed, list is 0-indexed)
-        cols_to_scale = [numeric_or_date_cols[d - 1] for d in doy_range
-                         if d - 1 < len(numeric_or_date_cols)]
-        mrf_factors.loc[scalable, cols_to_scale] *= scale
-
-    config.mrf_factors_daily_df = mrf_factors
-
-
 def _apply_flood_release_scaling(config, params: dict):
     """Scale the flood-zone (L1a/L1b) reservoir release factor rows.
 
@@ -720,9 +651,6 @@ def _apply_flood_release_scaling(config, params: dict):
     and [1] (indices below flood_conservation_boundary = 2): level1a and
     level1b for the standard FFMP, zone_0 and zone_1 for N-zone variants.
     Missing DV keys default to 1.0 (no-op for formulations without them).
-
-    Must run after _apply_mrf_profile_scaling, which leaves the flood-zone
-    rows pristine (default values) for this function to read.
     """
     drought_levels, _ = _config_levels(config)
     flood_levels = {"l1a": drought_levels[0], "l1b": drought_levels[1]}
@@ -750,16 +678,27 @@ def _apply_flood_release_scaling(config, params: dict):
     config.mrf_factors_daily_df = factors
 
 
-def _apply_flow_target_scaling(config, params: dict):
-    """Scale the Montague/Trenton monthly flow-target factor tables per DV.
+def _apply_flow_target_reductions(config, params: dict):
+    """Decode the stage-wise flow-target reductions into monthly factor rows.
 
-    DVs named ``mrf_target_scale_{montague|trenton}_{level}`` multiply the
-    corresponding drought level's default monthly factors across all months
-    (non-seasonal). The effective factor is capped at 1.0 so an adjusted
-    target never exceeds the Decree-fixed baseline target. Levels without a
-    matching DV (normal-operation levels, factors == 1.0) are left untouched.
-    Missing DV keys default to 1.0 (no change), which keeps this a no-op for
-    formulations without these DVs.
+    DVs named ``{montague|trenton}_flow_target_reduction_{level}`` are the
+    additional fractional reduction of the gauge's flow target on entry to a
+    drought stage (``L3``..``L5`` for the standard FFMP, ``zone_k`` for N-zone
+    variants). A level is a stage iff its default monthly factor row falls
+    below 1.0 in any month — the rule ``src/formulations/ffmp.py`` uses to
+    emit the DVs. With ``R`` the running sum of reductions at a stage, the
+    row becomes
+
+        factor_m = min((1 - R) * default_m / mean(default), 1.0)
+
+    where the mean is month-weighted (every calendar month weighted equally).
+    A flat default row therefore decodes to ``1 - R`` in every month, and a
+    seasonal row (Montague L5) keeps its default shape around a mean of
+    ``1 - R``. The cap keeps an adjusted target at or below the Decree-fixed
+    baseline target; where it binds, the row mean sits below ``1 - R``. The
+    decoded row means are non-increasing across stages because the reductions
+    are non-negative. A missing DV key falls back to the stage's default
+    increment, so the baseline vector reproduces the default table exactly.
 
     Operates on config.mrf_factors_monthly_df, which _patch_model_dict
     reads back via get_mrf_factor_profile(..., daily=False).
@@ -771,15 +710,25 @@ def _apply_flow_target_scaling(config, params: dict):
 
     monthly = config.mrf_factors_monthly_df.copy()
     for loc, loc_key in loc_keys.items():
+        prev_default_mean = 1.0
+        prev_mean = 1.0
         for level in drought_levels:
             row = f"{level}_factor_mrf_{loc_key}"
             if row not in monthly.index:
                 continue
-            scale = params.get(f"mrf_target_scale_{loc}_{level}", 1.0)
+            default = monthly.loc[row, months].values.astype(float)
+            if default.min() >= 1.0:
+                continue
+            default_mean = float(np.mean(default))
+            reduction = float(params.get(
+                f"{loc}_flow_target_reduction_{level.replace('level', 'L')}",
+                prev_default_mean - default_mean,
+            ))
+            prev_mean = prev_mean - reduction
             monthly.loc[row, months] = np.minimum(
-                monthly.loc[row, months].values.astype(float) * scale,
-                1.0,
+                default * (prev_mean / default_mean), 1.0
             )
+            prev_default_mean = default_mean
     config.mrf_factors_monthly_df = monthly
 
 

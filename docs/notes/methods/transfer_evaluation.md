@@ -185,7 +185,7 @@ produced a wrong answer silently.
 2. **`SetContribution` is an indicator, not a missing tool.** The standalone 3.x tool is absent
    from the 5.0 CLI, but `CalculateIndicator -i Contribution` provides it and, with `--epsilon`,
    matches at epsilon-box resolution. It is used as the cross-check against a Python attribution
-   that matches merged-set members back to their source by the 36-value decision vector — exact,
+   that matches merged-set members back to their source by the decision vector — exact,
    unique across independent searches, and immune to two policies sharing an objective vector.
    On the format probe the two agreed to all six printed digits (0.353749 / 0.646251).
 3. **Argument order changes the result, silently.** With `--reference` placed before
@@ -356,8 +356,10 @@ comparison.
 `nyc_allocation_reduction_L3` is 0.195 for the `historic` archive against 0.009 for
 `monte_carlo` and 0.005 for `hazard_filling_stationary`, so historic-optimized policies impose
 close to the maximum permitted diversion cut at drought level 3 while the ensemble-optimized
-policies impose essentially none; median `mrf_profile_scale_spring` is 0.809 against 1.384 and
-1.588, so the ensemble designs release substantially more water downstream in spring; and the
+policies impose essentially none; the median spring scale on the conservation releases (a
+variable of the 36-variable formulation these archives were searched under; conservation
+releases are now fixed at the FFMP baseline) is 0.809 against 1.384 and 1.588, so the ensemble
+designs release substantially more water downstream in spring; and the
 drought-zone temporal shifts differ by roughly fifty days at level 3. These are the operational
 levers a reservoir system uses to preserve carryover storage, so the decision variables locate
 the difference; they do not explain why the searches settled there.

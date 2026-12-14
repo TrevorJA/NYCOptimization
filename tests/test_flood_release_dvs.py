@@ -2,9 +2,10 @@
 
 Covers the `_apply_flood_release_scaling` pipeline via `dvs_to_config`:
 season-invariant multipliers on the default flood-zone factor rows, the
-Group-7 seasonal-scaling exclusion, the Table 5 cap, the L1b <= L1a
-monotonicity clamp, the stage-wise allocation-reduction decode, and the
-audited bound set.
+fixed conservation-zone rows, the Table 5 cap, the L1b <= L1a monotonicity
+clamp, the stage-wise allocation-reduction decode, and the audited bound
+set. The stage-wise flow-target reductions are covered in
+tests/test_flow_target_reductions.py.
 """
 
 import copy
@@ -17,7 +18,12 @@ import pytest
 PROJECT_DIR = Path(__file__).parent.parent
 sys.path.insert(0, str(PROJECT_DIR))
 
-from src.formulations import get_baseline_values, get_n_vars, get_var_names
+from src.formulations import (
+    get_baseline_values,
+    get_bounds,
+    get_n_vars,
+    get_var_names,
+)
 from src.formulations.ffmp import (
     NJ_MAX_TOTAL_REDUCTION,
     NYC_MAX_TOTAL_REDUCTION,
@@ -31,10 +37,9 @@ from src.simulation import (
 )
 
 RESERVOIRS = ["cannonsville", "pepacton", "neversink"]
-SEASONS = ["winter", "spring", "summer", "fall"]
 LEVELS = ["level1a", "level1b", "level1c", "level2",
           "level3", "level4", "level5"]
-SUMMER_IDX = np.arange(152, 244)  # Jun 1 - Aug 31 (leap DOY 153-244), 0-indexed
+CONSERVATION_LEVELS = LEVELS[2:]  # L1c-L5: scheduled conservation releases
 DEFAULT_CAPS_CFS = {"cannonsville": 4200.0, "pepacton": 2400.0,
                     "neversink": 3400.0}
 
@@ -56,7 +61,7 @@ def _factor_row(cfg, level, res):
 
 def test_dv_registry():
     names = get_var_names("ffmp")
-    assert get_n_vars("ffmp") == 36
+    assert get_n_vars("ffmp") == 32
     expected = [
         f"flood_release_scale_{zone}_{res}"
         for zone in ("l1a", "l1b")
@@ -64,7 +69,7 @@ def test_dv_registry():
     ]
     start = names.index("zone_tshift_level5") + 1
     assert names[start:start + 6] == expected
-    assert names[start + 6] == "mrf_profile_scale_winter"
+    assert names[start + 6] == "montague_flow_target_reduction_L3"
     assert not any("flood_max" in n for n in names)
     # MRF baselines are fixed constants, not DVs
     assert not any(n.startswith("mrf_cannonsville") or n.startswith("mrf_pep")
@@ -79,7 +84,7 @@ def test_dv_registry():
 def test_recommended_bounds():
     """Lock in the audited bound set (2026-07-20/21; diversion DVs moved to
     stage-wise allocation reductions with depth-preserving bounds
-    2026-08-06)."""
+    2026-08-06; flow-target bounds in tests/test_flow_target_reductions.py)."""
     from src.formulations import get_formulation
     dvs = get_formulation("ffmp")["decision_variables"]
     l1a_upper = {"cannonsville": 1.35, "pepacton": 1.20, "neversink": 1.55}
@@ -87,8 +92,6 @@ def test_recommended_bounds():
         assert dvs[f"flood_release_scale_l1a_{res}"]["bounds"] \
             == [0.5, l1a_upper[res]]
         assert dvs[f"flood_release_scale_l1b_{res}"]["bounds"] == [0.5, 2.0]
-    for season in SEASONS:
-        assert dvs[f"mrf_profile_scale_{season}"]["bounds"] == [0.8, 2.6]
     # Vertical plateau offsets + one temporal shift per curve. The curves
     # that refill to full capacity (level1b/1c/2) have NO high-plateau DV —
     # their refill plateaus are fixed at baseline (a down-only shift would be
@@ -120,7 +123,6 @@ def test_recommended_bounds():
                    for spec in specs)
         assert sum(spec["bounds"][1] for spec in specs) \
             == pytest.approx(depth)
-    assert dvs["mrf_target_scale_montague_level3"]["bounds"] == [0.65, 1.15]
 
 
 def test_allocation_reduction_cumulative_decode():
@@ -186,28 +188,21 @@ def test_multiplier_scales_whole_schedule():
                            _factor_row(ref, "level1a", res)), res
 
 
-def test_mrf_baselines_fixed():
-    """MRF baselines stay at the FFMP defaults for any DV vector."""
-    cfg = dvs_to_config(_dv(mrf_profile_scale_summer=2.0), "ffmp")
+def test_conservation_releases_fixed_for_all_inbounds_vectors():
+    """No in-bounds DV vector moves a conservation release: the MRF baselines
+    and the L1c-L5 daily factor rows stay at the FFMP defaults."""
+    lower, upper = get_bounds("ffmp")
     ref = _get_cached_defaults()
-    for res in RESERVOIRS:
-        assert float(cfg.constants[f"mrf_baseline_{res}"]) == \
-            float(ref.constants[f"mrf_baseline_{res}"]), res
-
-
-def test_group7_scaling_excludes_flood_rows():
-    cfg = dvs_to_config(_dv(mrf_profile_scale_summer=2.0), "ffmp")
-    ref = _get_cached_defaults()
-    for res in RESERVOIRS:
-        for level in ["level1a", "level1b"]:
-            assert np.allclose(_factor_row(cfg, level, res),
-                               _factor_row(ref, level, res)), (level, res)
-    # Conservation rows still scale
-    row = _factor_row(cfg, "level1c", "cannonsville")
-    base = _factor_row(ref, "level1c", "cannonsville")
-    assert np.allclose(row[SUMMER_IDX], 2.0 * base[SUMMER_IDX])
-    other = np.setdiff1d(np.arange(len(base)), SUMMER_IDX)
-    assert np.allclose(row[other], base[other])
+    rng = np.random.default_rng(11)
+    for _ in range(10):
+        dv = lower + rng.uniform(size=lower.size) * (upper - lower)
+        cfg = dvs_to_config(dv, "ffmp")
+        for res in RESERVOIRS:
+            assert float(cfg.constants[f"mrf_baseline_{res}"]) == \
+                float(ref.constants[f"mrf_baseline_{res}"]), res
+            for level in CONSERVATION_LEVELS:
+                assert np.array_equal(_factor_row(cfg, level, res),
+                                      _factor_row(ref, level, res)), (level, res)
 
 
 def test_monotonicity_clamp_l1b_below_l1a():
@@ -239,17 +234,14 @@ def test_cap_at_table5_constant():
 
 
 def test_scaled_profiles_step_only_on_ffmp_bin_edges():
-    """Seasonally scaled schedules must only step on FFMP bin edges or FFMP
-    season boundaries (Dec 1 / Apr 1 / Jun 1 / Sep 1), never mid-bin. The
-    flood scales are season-invariant and contribute no edges at all."""
-    overrides = {f"mrf_profile_scale_{s}": v for s, v in
-                 zip(SEASONS, [1.7, 0.9, 1.2, 0.8])}
+    """The flood scales are season-invariant, so a scaled schedule steps only
+    where the FFMP's own schedule does, never mid-bin."""
+    overrides = {}
     for res in RESERVOIRS:
         overrides[f"flood_release_scale_l1a_{res}"] = 1.15
         overrides[f"flood_release_scale_l1b_{res}"] = 0.7
     cfg = dvs_to_config(_dv(**overrides), "ffmp")
     ref = _get_cached_defaults()
-    season_starts = {91, 152, 244, 335}  # Apr 1, Jun 1, Sep 1, Dec 1 (0-based)
     for res in RESERVOIRS:
         for level in LEVELS:
             row = _factor_row(cfg, level, res)
@@ -257,7 +249,7 @@ def test_scaled_profiles_step_only_on_ffmp_bin_edges():
             base_edges = {i for i in range(1, 366) if base[i] != base[i - 1]}
             edges = {i for i in range(1, 366)
                      if not np.isclose(row[i], row[i - 1])}
-            assert edges <= base_edges | season_starts, (level, res)
+            assert edges <= base_edges, (level, res)
 
 
 def test_nzone_baseline_and_scaling():
@@ -280,9 +272,15 @@ def test_nzone_baseline_and_scaling():
                            _factor_row(ref, zone, "cannonsville")), zone
 
 
-def test_nzone_mrf_baselines_fixed():
-    cfg = dvs_to_config(_dv("ffmp_8", mrf_profile_scale_summer=2.0), "ffmp_8")
+def test_nzone_conservation_releases_fixed():
+    """As in the base formulation: zone_2 and below keep the default rows."""
+    lower, upper = get_bounds("ffmp_8")
     ref = _get_cached_nzone_defaults(8)
+    dv = lower + np.random.default_rng(11).uniform(size=lower.size) * (upper - lower)
+    cfg = dvs_to_config(dv, "ffmp_8")
     for res in RESERVOIRS:
         assert float(cfg.constants[f"mrf_baseline_{res}"]) == \
             float(ref.constants[f"mrf_baseline_{res}"]), res
+        for i in range(2, 9):
+            assert np.array_equal(_factor_row(cfg, f"zone_{i}", res),
+                                  _factor_row(ref, f"zone_{i}", res)), (i, res)

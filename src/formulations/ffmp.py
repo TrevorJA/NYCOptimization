@@ -39,22 +39,69 @@ def _interpolate_factors(default_values, n_target):
 
 
 ###############################################################################
-# Downstream flow-target factor scaling DVs
+# Stage-wise reduction DV specs (diversions and flow targets)
+###############################################################################
+
+def _stagewise_reduction_specs(levels, factors, max_total, decimals=None):
+    """Build stage-wise reduction DV specs for a run of reduced stages.
+
+    Each DV is the additional fractional reduction applied on entry to its
+    stage, so its baseline is the drop of the default factor from the stage
+    before (1.0 ahead of the first). Lower bounds are 0.0; upper bounds are
+    the baseline increment plus a uniform share of the residual headroom, so
+    the summed uppers equal ``max_total``.
+
+    Args:
+        levels: Names of the reduced stages, mildest first.
+        factors: Default effective factor at each stage.
+        max_total: Worst-case cumulative reduction over the stages.
+        decimals: Round baselines and uppers to this many places, or None to
+            keep full precision (needed where the decoded baseline must
+            reproduce a default table exactly).
+
+    Returns:
+        OrderedDict of stage name -> DV spec.
+    """
+    baselines = []
+    prev = 1.0
+    for factor in factors:
+        baselines.append(prev - factor)
+        prev = factor
+    headroom = (max_total - sum(baselines)) / len(levels)
+
+    def _clean(value):
+        return float(value) if decimals is None else round(float(value), decimals)
+
+    return OrderedDict(
+        (level, {
+            "baseline": _clean(b),
+            "bounds": [0.0, _clean(b + headroom)],
+            "units": "fraction",
+        })
+        for level, b in zip(levels, baselines)
+    )
+
+
+###############################################################################
+# Downstream flow-target stage-wise reduction DVs
 ###############################################################################
 
 #: Default FFMP monthly flow-target factor tables (jan..dec) for the seven
-#: standard drought levels. Levels 1a-2 are 1.0 (no adjustment; the Decree
-#: targets apply unmodified) and are never exposed as DVs. Values match
-#: ffmp_reservoir_operation_monthly_profiles.csv.
+#: standard drought levels. Levels 1a-2 are 1.0 (the Decree target applies
+#: unmodified) and are never exposed as DVs. Values equal
+#: ffmp_reservoir_operation_monthly_profiles.csv digit for digit, so the
+#: baselines derived here decode back to the model's own table
+#: (tests/test_flow_target_reductions.py).
 _DEFAULT_FLOW_TARGET_FACTORS = {
     "montague": np.array([
         [1.0] * 12,                                # level1a
         [1.0] * 12,                                # level1b
         [1.0] * 12,                                # level1c
         [1.0] * 12,                                # level2
-        [0.942857] * 12,                           # level3
-        [0.885714] * 12,                           # level4
-        [0.771429] * 4 + [0.914286] * 4 + [0.857143] * 3 + [0.771429],  # level5
+        [0.942857143] * 12,                        # level3
+        [0.885714286] * 12,                        # level4
+        ([0.771428571] * 4 + [0.914285714] * 4     # level5
+         + [0.857142857] * 3 + [0.771428571]),
     ]),
     "trenton": np.array([
         [1.0] * 12,
@@ -67,37 +114,50 @@ _DEFAULT_FLOW_TARGET_FACTORS = {
     ]),
 }
 
-#: Bounds for the flow-target factor scale multipliers. The effective factor
-#: (default table value x DV) is capped at 1.0 at apply time; the cap binds at
-#: ~1.06-1.13 depending on the row, so 1.15 gives headroom. The 0.65 floor caps
-#: the reduction of the negotiated drought-stage factors at ~35%.
-FLOW_TARGET_SCALE_BOUNDS = [0.65, 1.15]
+#: Per-stage upper bounds of the base formulation (L3 / L4 / L5): the FFMP
+#: baseline increment plus headroom in clean steps, summing to the gauge's
+#: maximum total reduction.
+_FLOW_TARGET_REDUCTION_UPPER = {
+    "montague": [0.15, 0.15, 0.15],
+    "trenton": [0.20, 0.10, 0.10],
+}
 
 
-def _add_flow_target_scale_dvs(dvs, loc, level_names, factor_matrix):
-    """Append flow-target factor scale DVs for the drought-affected levels.
+def _flow_target_reduction_specs(loc, level_names, factor_matrix, uppers=None):
+    """Build the stage-wise flow-target reduction DVs of one gauge.
 
-    One non-seasonal multiplier DV per drought level is exposed for each
-    level whose default monthly factor row deviates from 1.0. The multiplier
-    scales the level's default monthly factors across all months, so
-    baseline = 1.0 reproduces the FFMP exactly. Levels with all-unity
-    factors (normal operations) are never exposed — the Decree target
-    applies unmodified.
+    One DV per drought-affected level (any monthly factor below 1.0), named
+    ``{loc}_flow_target_reduction_{level}``. Each is the additional fractional
+    reduction of the flow target on entry to that stage, read on the
+    month-weighted mean of the level's monthly factor row (every calendar
+    month weighted equally). Baselines are the drops of the default row means,
+    so the baseline vector reproduces the default table; the decode is
+    ``simulation._apply_flow_target_reductions``.
 
     Args:
-        dvs: Target DV registry (OrderedDict), mutated in place.
-        loc: Location tag used in DV names ("montague" or "trenton").
+        loc: Gauge tag used in DV names ("montague" or "trenton").
         level_names: Drought level names aligned with factor_matrix rows.
         factor_matrix: (n_levels, 12) default monthly factor table.
+        uppers: Per-stage upper bounds, or None for the uniform-headroom rule
+            of ``_stagewise_reduction_specs``.
+
+    Returns:
+        OrderedDict of DV name -> spec, mildest stage first.
     """
-    for i, level in enumerate(level_names):
-        if np.min(factor_matrix[i]) >= 1.0:
-            continue
-        dvs[f"mrf_target_scale_{loc}_{level}"] = {
-            "baseline": 1.0,
-            "bounds": list(FLOW_TARGET_SCALE_BOUNDS),
-            "units": "multiplier",
-        }
+    stages = [(level, float(np.mean(row)))
+              for level, row in zip(level_names, factor_matrix)
+              if np.min(row) < 1.0]
+    specs = _stagewise_reduction_specs(
+        [level for level, _ in stages], [mean for _, mean in stages],
+        FLOW_TARGET_MAX_TOTAL_REDUCTION[loc],
+    )
+    if uppers is not None:
+        for spec, upper in zip(specs.values(), uppers):
+            spec["bounds"][1] = upper
+    return OrderedDict(
+        (f"{loc}_flow_target_reduction_{level.replace('level', 'L')}", spec)
+        for level, spec in specs.items()
+    )
 
 
 ###############################################################################
@@ -155,7 +215,7 @@ def _merge_salt_front_dvs(dvs: OrderedDict, n_drought_levels: int = None) -> Ord
 
 
 ###############################################################################
-# Standard FFMP formulation (36 DVs base, optionally extended via salt_front)
+# Standard FFMP formulation (32 DVs base, optionally extended via salt_front)
 ###############################################################################
 
 # --- Flood-zone (L1a/L1b) spill-mitigation release scaling ---
@@ -252,18 +312,29 @@ def _zone_shift_specs(levels, lower_cap_by_level, upper_fixed_levels):
 NYC_MAX_TOTAL_REDUCTION = 0.50
 NJ_MAX_TOTAL_REDUCTION = 0.35
 
+#: Worst-case cumulative reduction of each gauge's flow target (fraction of
+#: the normal target) reachable through the stage-wise flow-target reduction
+#: DVs, read on the row mean of the deepest stage. Summed reduction uppers per
+#: gauge equal these depths in the base formulation and in every ffmp_N
+#: variant.
+MONTAGUE_MAX_TOTAL_REDUCTION = 0.45
+TRENTON_MAX_TOTAL_REDUCTION = 0.40
+FLOW_TARGET_MAX_TOTAL_REDUCTION = {
+    "montague": MONTAGUE_MAX_TOTAL_REDUCTION,
+    "trenton": TRENTON_MAX_TOTAL_REDUCTION,
+}
+
 # FFMP decision variable specification.
 # Each entry: {"baseline": <default value>, "bounds": [lo, hi], "units": <str>}
 FFMP_FORMULATION = {
     "description": "Parameterized 2017 FFMP rule structure",
     "decision_variables": OrderedDict({
 
-        # NOTE: The reservoir MRF baselines (122.8/64.63/48.47 MGD), the
-        # Montague/Trenton baseline flow targets, and the NYC diversion cap
-        # are NOT decision variables. The baselines are the fixed FFMP
-        # Table 4a base rates (operational variation comes through the
-        # mrf_profile_scale_* FAW-like seasonal scales below); the targets
-        # and cap are 1954 Decree quantities fixed at
+        # NOTE: The conservation releases, the Montague/Trenton baseline flow
+        # targets, and the NYC diversion cap are NOT decision variables. The
+        # conservation releases are held at the FFMP baseline: the Table 4a
+        # base rates (122.8/64.63/48.47 MGD) times the default daily factor
+        # profiles. The targets and cap are 1954 Decree quantities fixed at
         # config.MONTAGUE_DECREE_TARGET_MGD, TRENTON_DECREE_TARGET_MGD,
         # and NYC_DECREE_DIVERSION_CAP_MGD.
 
@@ -315,47 +386,21 @@ FFMP_FORMULATION = {
         # --- Flood-zone (L1a/L1b) spill-mitigation release scaling ---
         # (specs defined once in FLOOD_RELEASE_SCALE_SPECS above)
         **FLOOD_RELEASE_SCALE_SPECS,
-
-        # --- MRF seasonal profile scaling (4 seasons) ---
-        # FAW-like scaling of the conservation-release schedules. Bounds
-        # match the FFMP's own Table 4a-4g FAW envelope (~1.0-2.6x base for
-        # the FAW-varying zones); the 0.8 floor keeps releases near the
-        # negotiated Table 4a base rates, the only protection for the
-        # tailwater fishery interest (no habitat objective is active).
-        "mrf_profile_scale_winter": {
-            "baseline": 1.0,
-            "bounds": [0.8, 2.6],
-            "units": "multiplier",
-        },
-        "mrf_profile_scale_spring": {
-            "baseline": 1.0,
-            "bounds": [0.8, 2.6],
-            "units": "multiplier",
-        },
-        "mrf_profile_scale_summer": {
-            "baseline": 1.0,
-            "bounds": [0.8, 2.6],
-            "units": "multiplier",
-        },
-        "mrf_profile_scale_fall": {
-            "baseline": 1.0,
-            "bounds": [0.8, 2.6],
-            "units": "multiplier",
-        },
     }),
 }
 
-# --- Downstream flow-target factor scaling (per drought level) ---
-# Exposed only for levels whose FFMP factors deviate from 1.0 (L3/L4/L5 at
-# both locations) => 2 locations x 3 levels = 6 DVs. Non-seasonal: one
-# multiplier scales the level's full monthly factor row.
+# --- Montague + Trenton stage-wise flow-target reductions ---
+# One DV per gauge per drought stage (L3/L4/L5) => 6 DVs, in the same form as
+# the allocation reductions: the effective row-mean factor is 1 minus the
+# running sum. Baselines reproduce the FFMP table (Montague 0.9429 / 0.8857 /
+# 0.8405 row means, Trenton 0.90 at every stage).
 _STANDARD_LEVELS = ["level1a", "level1b", "level1c", "level2",
                     "level3", "level4", "level5"]
 for _loc in ("montague", "trenton"):
-    _add_flow_target_scale_dvs(
-        FFMP_FORMULATION["decision_variables"], _loc,
-        _STANDARD_LEVELS, _DEFAULT_FLOW_TARGET_FACTORS[_loc],
-    )
+    FFMP_FORMULATION["decision_variables"].update(_flow_target_reduction_specs(
+        _loc, _STANDARD_LEVELS, _DEFAULT_FLOW_TARGET_FACTORS[_loc],
+        uppers=_FLOW_TARGET_REDUCTION_UPPER[_loc],
+    ))
 
 ###############################################################################
 # Formulation factory
@@ -364,7 +409,7 @@ for _loc in ("montague", "trenton"):
 def generate_ffmp_formulation(n_zones=None):
     """Generate an FFMP formulation, optionally with variable zone resolution.
 
-    With n_zones=None (default), returns the standard 36-DV formulation
+    With n_zones=None (default), returns the standard 32-DV formulation
     matching the 2017 FFMP's 7 drought levels (level1a..level5).
 
     With n_zones=N, generates an N-zone variant where:
@@ -373,6 +418,8 @@ def generate_ffmp_formulation(n_zones=None):
     - Allocation-reduction DVs only included for levels where the
       interpolated factor baseline is < the unconstrained threshold
       (< 100 for NYC, < 1.0 for NJ)
+    - Flow-target reduction DVs only included for levels whose interpolated
+      monthly factor row falls below 1.0 in any month
     - N=6 is equivalent to the standard 7-level FFMP in zone count
 
     Args:
@@ -397,8 +444,9 @@ def generate_ffmp_formulation(n_zones=None):
 
     dvs = OrderedDict()
 
-    # MRF baselines are fixed (as in the base formulation); Montague/Trenton
-    # baseline targets and the NYC diversion cap are Decree-fixed (not DVs).
+    # Conservation releases are fixed at the interpolated FFMP baseline (as in
+    # the base formulation); Montague/Trenton baseline targets and the NYC
+    # diversion cap are Decree-fixed (not DVs).
 
     # Zone shifts (N curves): a LOW-plateau shift, a HIGH-plateau shift where
     # the refill plateau is below capacity, and one temporal shift per curve.
@@ -419,19 +467,10 @@ def generate_ffmp_formulation(n_zones=None):
     def _reduction_specs(interp, gate, max_total):
         constrained = [(lvl, min(float(v), 1.0))
                        for lvl, v in zip(drought_levels, interp) if v < gate]
-        baselines = []
-        prev = 1.0
-        for _, factor in constrained:
-            baselines.append(prev - factor)
-            prev = factor
-        headroom = (max_total - sum(baselines)) / len(constrained)
-        return OrderedDict(
-            (lvl, {
-                "baseline": round(b, 6),
-                "bounds": [0.0, round(b + headroom, 6)],
-                "units": "fraction",
-            })
-            for (lvl, _), b in zip(constrained, baselines)
+        return _stagewise_reduction_specs(
+            [lvl for lvl, _ in constrained],
+            [factor for _, factor in constrained],
+            max_total, decimals=6,
         )
 
     for level, spec in _reduction_specs(
@@ -446,19 +485,10 @@ def generate_ffmp_formulation(n_zones=None):
     # flood_conservation_boundary=2 — at apply time).
     dvs.update(FLOOD_RELEASE_SCALE_SPECS)
 
-    # MRF seasonal profile scaling (FAW-envelope bounds, as in the base
-    # formulation)
-    for season in ["winter", "spring", "summer", "fall"]:
-        dvs[f"mrf_profile_scale_{season}"] = {
-            "baseline": 1.0,
-            "bounds": [0.8, 2.6],
-            "units": "multiplier",
-        }
-
-    # Downstream flow-target factor scaling: interpolate the default 7-level
+    # Stage-wise flow-target reductions: interpolate the default 7-level
     # monthly factor tables to N+1 levels (per month, matching pywrdrb's
-    # from_n_zones interpolation) and expose scale DVs for the
-    # drought-affected zones (any month's factor < 1.0).
+    # from_n_zones interpolation) and expose one DV per drought-affected
+    # zone, with the headroom split uniformly across the gauge's stages.
     x_def = np.linspace(0, 1, 7)
     x_tgt = np.linspace(0, 1, n_zones + 1)
     for loc in ("montague", "trenton"):
@@ -466,7 +496,7 @@ def generate_ffmp_formulation(n_zones=None):
         interp_matrix = np.column_stack([
             np.interp(x_tgt, x_def, default_matrix[:, m]) for m in range(12)
         ])  # (n_zones + 1, 12)
-        _add_flow_target_scale_dvs(dvs, loc, drought_levels, interp_matrix)
+        dvs.update(_flow_target_reduction_specs(loc, drought_levels, interp_matrix))
 
     # Merge salt-front DVs (no-op when SALT_FRONT_PARAM_MODE == "fixed").
     # Safe to call here because generate_ffmp_formulation runs after module

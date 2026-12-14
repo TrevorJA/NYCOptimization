@@ -192,7 +192,7 @@ def check_cell_preconditions(cell: TransferCell, n_vars: int, n_objs: int,
 
     Args:
         cell: The cell to check.
-        n_vars: Expected decision-variable count (36 for ffmp).
+        n_vars: Expected decision-variable count (32 for ffmp).
         n_objs: Expected objective count (8 for the campaign set).
         expected_n: Realization count the source set was searched at.
         expected_years: Realization length L the source set was searched at.

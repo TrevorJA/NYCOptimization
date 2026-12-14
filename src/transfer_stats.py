@@ -32,8 +32,7 @@ vector from ``src.formulations.get_obj_directions``. Converting between the two
 conventions is elementwise multiplication by ``directions``; this module does
 it explicitly at every boundary rather than relying on the caller.
 
-A unit of attribution is a **solution**, identified by its 36-value decision
-vector. Matching on decision variables rather than objective vectors is exact,
+A unit of attribution is a **solution**, identified by its decision vector. Matching on decision variables rather than objective vectors is exact,
 is unique across independent searches, and sidesteps the case of two distinct
 policies landing on the same objective vector.
 """

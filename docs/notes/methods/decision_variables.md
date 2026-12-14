@@ -1,6 +1,6 @@
 # Decision variables (FFMP formulation)
 
-The decision vector parameterizes the 2017 FFMP rule structure with **36
+The decision vector parameterizes the 2017 FFMP rule structure with **32
 variables** (`src/formulations/ffmp.py`; applied to the model in
 `src/simulation.py`). Variable-resolution variants `ffmp_N` share the same
 group structure with zone-indexed names. The FFMP source for every table
@@ -14,8 +14,7 @@ and section cited below is `docs/Appendix_A_FFMP-20180716-Final.pdf`.
 | Storage-zone high-plateau (refill) shifts (L3–L5 only) | 3 | `zone_vshift_{level}_upper` | 0.0 | [-0.10, 0.10] | fraction of capacity |
 | Storage-zone temporal shifts (one per curve) | 6 | `zone_tshift_{level}` | 0.0 | [-30, 30] | days |
 | Flood-zone spill-mitigation release scales | 6 | `flood_release_scale_{l1a,l1b}_{res}` | 1.0 | L1a: [0.5, 1.35/1.20/1.55] per reservoir; L1b: [0.5, 2.0] | multiplier |
-| MRF seasonal profile scales (conservation zones) | 4 | `mrf_profile_scale_{season}` | 1.0 | [0.8, 2.6] | multiplier |
-| Downstream flow-target factor scales | 6 | `mrf_target_scale_{montague,trenton}_{level}` | 1.0 | [0.65, 1.15] | multiplier |
+| Flow-target reductions (L3–L5) | 6 | `{montague,trenton}_flow_target_reduction_L{3,4,5}` | Montague 0.0571 / 0.0571 / 0.0452; Trenton 0.10 / 0 / 0 | Montague [0, 0.15] each; Trenton [0, 0.20] / [0, 0.10] / [0, 0.10] | fraction (stage-wise reduction) |
 
 The six storage-zone boundary curves (`level1b`…`level5`) are trapezoids: a low
 plateau (fall/winter void), a rising ramp, a high plateau (spring/summer refill
@@ -40,22 +39,56 @@ one — stage monotonicity is structural, with no clamp and no Borg
 constraint. NYC L1a–L2 and NJ L1a–L3 remain effectively unconstrained
 (model defaults).
 
-Fixed (never decision variables): the reservoir MRF baselines (122.8 /
-64.63 / 48.47 MGD — the FFMP Table 4a base rates; operational variation is
-carried by the seasonal profile scales), the 1954 Decree quantities
-(Montague and Trenton baseline targets, the 800 MGD NYC diversion cap, the
-100 MGD NJ monthly-average cap), and the FFMP Table 5 maximum combined
-discharge rates (4,200 / 2,400 / 3,400 cfs at Cannonsville / Pepacton /
-Neversink), which are physical and regulatory limits on the release works
-and spillway.
+The flow-target reduction DVs take the same stage-wise form. Each is the
+ADDITIONAL fractional reduction of the gauge's normal flow target (the Decree
+target at Montague, the Water Code target at Trenton) applied on entry to
+that drought stage, read on the mean of the stage's monthly factor row. With
+`R_k` the running sum of reductions at stage `k`, the decoded row is
+
+    factor_m = min((1 − R_k) × default_m / mean(default_k), 1.0)
+
+(`_apply_flow_target_reductions` in `src/simulation.py`). The mean is
+month-weighted: each calendar month counts equally.
+
+- The L3 and L4 rows and every Trenton row are flat in the FFMP, so they
+  decode to `1 − R_k` in every month.
+- The Montague L5 row is seasonal (1,350 cfs December to April, 1,600 cfs May
+  to August, 1,500 cfs September to November). The decode keeps that shape
+  around a mean of `1 − R_5`.
+- Baseline increments decode to the FFMP table exactly: Montague 0.9429 /
+  0.8857 at L3 / L4 and a row mean of 0.8405 at L5; Trenton 0.90 at every
+  stage.
+- The increments are non-negative, so the row mean never rises from one stage
+  to the next. Single months can: from May to August the Montague L5 target
+  exceeds the L4 target, as it does in the FFMP itself (1,600 cfs against
+  1,550 cfs).
+- The cap at 1.0 holds an adjusted target at or below the normal target. It
+  binds only on the Montague L5 row, when the cumulative reduction is below
+  about 0.08. The row mean then sits below `1 − R_5`. With zero cumulative
+  reduction the May to November targets return to the Decree value and the
+  December to April target stays at 0.918 of it (about 1,606 cfs).
+
+Fixed (never decision variables): the conservation releases (the reservoir
+MRF baselines of 122.8 / 64.63 / 48.47 MGD, the FFMP Table 4a base rates,
+times the default daily factor profiles of zones L1c to L5), the 1954 Decree
+quantities (Montague and Trenton baseline targets, the 800 MGD NYC diversion
+cap, the 100 MGD NJ monthly-average cap), and the FFMP Table 5 maximum
+combined discharge rates (4,200 / 2,400 / 3,400 cfs at Cannonsville /
+Pepacton / Neversink), which are physical and regulatory limits on the
+release works and spillway.
 
 ## Bounds rationale
 
-- **MRF seasonal profile scales [0.8, 2.6]**: spans the FFMP's own
-  Table 4a→4g FAW envelope (~1.0–2.6× base for the FAW-varying zones). The
-  0.8 floor keeps releases near the negotiated Table 4a base rates — the
-  only protection for the tailwater fishery (no habitat objective is
-  active).
+- **Conservation releases fixed at the FFMP baseline**: the model baseline
+  is FFMP Table 4a, which Appendix A §5.b calls the "drought neutral minimum
+  releases", and the L3 to L5 rows are fixed by FFMP Table 3. Conservation
+  releases are credited one-for-one against the directed release to Montague
+  (`TotalReleaseNeededForDownstreamMRF` in Pywr-DRB `parameters/ffmp.py`).
+  When the Montague target binds, a change in them changes nothing
+  downstream; when it does not bind, a larger release only lowers storage.
+  No active objective measures the tailwater habitat these releases protect,
+  so the search has no basis for moving them and they stay at the negotiated
+  schedules.
 - **NYC + NJ allocation reductions (one depth-preserving rule)**: lower
   bound 0 on every stage increment; upper bound = negotiated FFMP increment
   + headroom, with each party's total headroom allocated in clean 0.05
@@ -68,7 +101,8 @@ and spillway.
   either party. Zero reductions (full delivery at every stage) are
   reachable by design: whether curtailment earns its keep is measured by
   the reliability-vs-storage trade-off in the objectives, not imposed by
-  the bounds. Every baseline increment is strictly interior to its box.
+  the bounds. Every baseline diversion increment is strictly interior to its
+  box.
   `ffmp_N` applies the same rule to its interpolated baselines, with the
   residual headroom split uniformly across its stages.
 - **Flood L1a uppers (1.35 / 1.20 / 1.55)**: maximum controlled release
@@ -102,25 +136,42 @@ and spillway.
   geometry, where the FFMP's own seasonality lives — specifically the
   low-plateau (void) shift, which sets the autumn/winter void depth
   independently of the spring refill target.
-- **Flow-target scales [0.65, 1.15]**: the 1.0 cap on the effective factor
-  binds at scale ≈ 1.06–1.13 per row, so the 1.15 upper leaves every row just
-  enough headroom to reach the cap. The 0.65 floor caps the reduction of the
-  FFMP's own negotiated drought-stage flow-target factors at ~35%, keeping
-  exploration conservative — no searched policy halves a Decree-adjacent
-  downstream flow obligation.
+- **Flow-target reductions (the same depth-preserving rule)**: lower bound
+  0 on every stage increment; upper bound = FFMP increment + headroom, with
+  each gauge's summed uppers equal to its maximum total reduction
+  (`MONTAGUE_MAX_TOTAL_REDUCTION` = 0.45, `TRENTON_MAX_TOTAL_REDUCTION` =
+  0.40 in `src/formulations/ffmp.py`). The per-stage uppers are 0.15 / 0.15 /
+  0.15 at Montague and 0.20 / 0.10 / 0.10 at Trenton.
+
+  | Gauge | Maximum total reduction | Flow at that depth | FFMP's own lowest value (Table 2) |
+  |---|---|---|---|
+  | Montague | 0.45 | about 963 cfs (L5 row mean; lowest month 883 cfs) | 1,100 cfs |
+  | Trenton | 0.40 | 1,800 cfs | 2,500 cfs |
+
+  The full depth is reachable only at L5. The largest reduction available at
+  L3 is 0.15 at Montague and 0.20 at Trenton, as with the NYC reductions
+  (0.20 / 0.40 / 0.50 cumulative). Zero reductions are reachable at every
+  stage, so whether a flow-target reduction earns its keep is measured by the
+  objectives, not imposed by the bounds; the one limit is the Montague L5 cap
+  described above. The Trenton L4 and L5 baselines sit on the lower bound,
+  because the FFMP reduces the Trenton target once, at L3. `ffmp_N` applies
+  the same rule to its interpolated rows, with the headroom split uniformly
+  across its drought-affected zones.
 
 ## Feasibility clamps and Borg constraints
 
 Feasibility is handled three ways, matched to where each condition lives:
 
-- **Structural (by construction)** — delivery-stage monotonicity: the
-  allocation-reduction DVs are non-negative stage increments, so the
-  decoded delivery-factor arrays are non-increasing for every in-bounds
-  vector. No clamp, no constraint, no feasibility signal needed.
+- **Structural (by construction)** — stage monotonicity of the diversions
+  and the flow targets: the allocation-reduction and flow-target reduction
+  DVs are non-negative stage increments, so the decoded delivery-factor
+  arrays and the flow-target row means are non-increasing for every
+  in-bounds vector. No clamp, no constraint, no feasibility signal needed.
 - **Apply-time clamps** (`src/simulation.py`) guarantee every simulated
   policy is operationally valid:
   - Storage-zone curves: monotonic ordering enforced after shifts.
   - Flood zones: effective L1b ≤ L1a; effective rates capped at Table 5.
+  - Flow targets: monthly factors capped at 1.0 (the normal target).
 - **Formal Borg constraints** — the flood-zone condition is additionally
   posed to the optimizer, and a post-simulation reliability floor is
   appended after evaluation (below).
@@ -234,25 +285,17 @@ the temporal shift (rounded to whole days). Properties:
 
 Applied before the [0, 1] clip and the cross-curve monotonicity clamp.
 
-**Season windows (seasonal DV groups).** The `mrf_profile_scale_*` group
-uses the FFMP's own Tables 4a–4g headers, not meteorological seasons: winter
-Dec 1 – Mar 31, spring Apr 1 – May 31, summer Jun 1 – Aug 31, fall Sep 1 –
-Nov 30 (`_SEASON_DOY_RANGES` in `src/simulation.py`, calendar-date indexed on
-the 366-column profiles). The FFMP's finer date bins nest inside these
-seasons, so every seasonally scaled schedule steps only on the FFMP's own bin
-edges (`test_scaled_profiles_step_only_on_ffmp_bin_edges`). The flow-target
-factor scales are non-seasonal (one multiplier per gauge per drought level).
+Flood-release semantics enforced at apply time
+(`_apply_flood_release_scaling`):
 
-Semantics enforced at apply time (`_apply_flood_release_scaling`):
-
-- **Absolute-schedule renormalization.** The model computes the zone release
-  as factor × `mrf_baseline_{res}`, and the baseline is itself a DV. Written
-  factors are renormalized by (default baseline / DV baseline), so a scale of
-  1.0 always yields the default cfs schedule regardless of the `mrf_{res}`
-  value — each DV group has a single, interpretable effect.
-- **Exclusion from the seasonal profile scales.** `mrf_profile_scale_*`
-  applies only to the conservation-zone rows (L1c and below); the flood-zone
-  rows are governed exclusively by `flood_release_scale_*`.
+- **The factor rows carry the schedule.** The model computes the zone release
+  as factor × `mrf_baseline_{res}`, and the baselines are fixed, so scaling
+  the L1a/L1b factor rows scales the release rates directly. A scale of 1.0
+  yields the default cfs schedule.
+- **Flood-zone rows only.** `flood_release_scale_*` acts on the L1a and L1b
+  rows. The conservation-zone rows (L1c and below) are fixed at the FFMP
+  baseline. Being season-invariant, the scales add no steps to a schedule
+  (`test_scaled_profiles_step_only_on_ffmp_bin_edges`).
 - **Table 5 cap.** Effective scheduled rates are clipped at the reservoir's
   fixed maximum combined discharge rate. Within the [0.5, 2.0] bounds the cap
   never binds (2 × 1,500 = 3,000 < 4,200 cfs, etc.); it is a guardrail.

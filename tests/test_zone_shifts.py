@@ -52,7 +52,7 @@ def _affine(ref, vlow, vup):
 
 def test_dv_registry():
     names = get_var_names("ffmp")
-    assert get_n_vars("ffmp") == 36
+    assert get_n_vars("ffmp") == 32
     vshift = [n for n in names if n.startswith("zone_vshift_")]
     expected = []
     for lvl in ZONE_LEVELS:

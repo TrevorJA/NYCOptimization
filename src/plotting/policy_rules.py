@@ -1,7 +1,7 @@
 """Render a decision-variable vector as the NYC operational rules it encodes.
 
-One figure, five panels, organized by decision-variable grouping and covering
-all 36 FFMP decision variables:
+One figure, five panels, organized by rule family and covering all 32 FFMP
+decision variables:
 
     - Storage-zone rule curves vs day of year    (9 zone_vshift_* + 6
       zone_tshift_* DVs: a void-plateau shift and a temporal shift per curve,
@@ -10,10 +10,11 @@ all 36 FFMP decision variables:
     - Zone-dependent diversion limits            (5 allocation-reduction DVs,
       decoded to per-level delivery factors; the NYC cap itself is
       Decree-fixed)
-    - Time-dependent minimum-release schedules   (4 mrf_profile_scale_* DVs;
-      the mrf_{res} baselines are fixed FFMP constants)
+    - Time-dependent minimum-release schedules   (no DVs: the conservation
+      releases are held at the FFMP baseline and drawn for context)
     - Zone-dependent downstream flow
-      targets at Montague and Trenton            (6 mrf_target_scale_* DVs)
+      targets at Montague and Trenton            (6 stage-wise flow-target
+      reduction DVs, decoded to per-level monthly factors)
     - Flood-zone (L1a/L1b) spill-mitigation
       releases                                   (6 flood_release_scale_* DVs;
       the Table 5 max-release caps are fixed constants, drawn as a
@@ -21,10 +22,10 @@ all 36 FFMP decision variables:
 
 Rules are always derived through :func:`src.simulation.dvs_to_config` so the
 figure shows exactly what the optimizer's evaluation model sees (zone-shift
-clipping, monotonicity enforcement, seasonal profile scaling, and the 1.0 cap
-on adjusted flow-target factors included). Panel (d) shows the *effective*
-targets: the Decree-fixed baseline target times the per-level monthly factor
-tables scaled by the DVs; the dotted line marks the Decree target itself.
+clipping, monotonicity enforcement, and the 1.0 cap on adjusted flow-target
+factors included). Panel (d) shows the *effective* targets: the Decree-fixed
+baseline target times the per-level monthly factor tables decoded from the
+DVs; the dotted line marks the Decree target itself.
 
 Encoding contract, identical in every panel: linestyle separates baseline
 (dashed) from candidate (solid; gray vs accent bars in the flood panel); hue
@@ -94,7 +95,7 @@ ZONE_LEVELS = ["level1b", "level1c", "level2", "level3", "level4", "level5"]
 #: Representative levels for the release-schedule panel: normal operations
 #: (level2) and drought emergency (level5), colored per the shared legend.
 #: level1a/1b MRF factors are flat spill-regime multipliers that would
-#: dominate the y-range without informing the seasonal DVs.
+#: dominate the y-range; they are drawn in the flood panel.
 RULE_LEVELS = ["level2", "level5"]
 
 #: Levels drawn in the flow-target panel (d): the Normal level (L2, at the
@@ -113,9 +114,9 @@ MONTH_START_DOY = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336]
 MONTH_LETTERS = list("JFMAMJJASOND")
 MONTH_LENGTHS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
-#: FFMP season windows (Tables 4a-4g headers), matching
-#: simulation._SEASON_DOY_RANGES: winter Dec 1-Mar 31, spring Apr 1-May 31,
-#: summer Jun 1-Aug 31, fall Sep 1-Nov 30 (leap-year day-of-year).
+#: FFMP season windows (Tables 4a-4g headers): winter Dec 1-Mar 31, spring
+#: Apr 1-May 31, summer Jun 1-Aug 31, fall Sep 1-Nov 30 (leap-year
+#: day-of-year).
 SEASON_MIDPOINTS = {"Win": 46, "Spr": 122, "Sum": 199, "Fall": 290}
 SEASON_SPANS = [(92, 152), (245, 335)]  # shade spring + fall to mark seasons
 
@@ -317,7 +318,11 @@ def _panel_delivery(ax_nyc, ax_nj, primary: dict, reference: dict | None) -> Non
 
 
 def _panel_release_schedules(axes, primary: dict, reference: dict | None) -> None:
-    """Panel (c): daily minimum-release schedules per reservoir."""
+    """Panel (c): daily minimum-release schedules per reservoir.
+
+    Fixed at the FFMP baseline for every policy, so a candidate's curves
+    coincide with the reference.
+    """
     for i, (ax, res) in enumerate(zip(axes, config.NYC_RESERVOIRS)):
         _season_shading(ax, labels=(i == 0))
         y_top = _rule_level_lines(
@@ -337,8 +342,8 @@ def _panel_flow_targets(axes, primary: dict, reference: dict | None) -> None:
 
     Effective targets for the Normal level (L2, green — always the full
     Decree target) and the drought levels with optimizable factors
-    (L3/L4/L5, which step below it), same idiom and hues as the other
-    level-keyed panels. The dotted line marks the Decree-fixed baseline
+    (L3/L4/L5, which the reduction DVs step below it), same idiom and hues
+    as the other level-keyed panels. The dotted line marks the Decree-fixed baseline
     target (the L1a-L2 target, which the L2 line traces). The y-axis is
     zoomed to the plotted range — the seasonal factor structure is the
     point, not distance to zero.
@@ -372,7 +377,7 @@ def _panel_flood_releases(ax, primary: dict, reference: dict | None,
     """Panel (e): flood-zone (L1a/L1b) spill-mitigation releases, in MGD.
 
     Bars show the annual maximum effective release per reservoir and flood
-    zone (the seasonal DV structure raises or lowers these plateaus).
+    zone (the flood-release scale DVs raise or lower these plateaus).
     Single bars for one policy; paired baseline (gray) + candidate (accent)
     bars in overlay mode. The dotted line marks the fixed FFMP Table 5
     maximum combined discharge cap for each reservoir.

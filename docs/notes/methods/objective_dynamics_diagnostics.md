@@ -20,9 +20,11 @@ Each suite renders figures A to E (one per operational quantity), F (the
 contrast policy's FFMP rules over the baseline) and G (parallel axes of the
 scores). Figure-level detail lives in the `plot_*` docstrings.
 
-The contrast policy is identical in both suites. It sets `mrf_target_scale_*`
-to 0.80 and `zone_vshift_*` to +0.03 of capacity, so the system holds more NYC
-storage at the cost of downstream Decree flow. It is built by
+The contrast policy is identical in both suites. It adds 0.05 to every
+`{montague,trenton}_flow_target_reduction_*` stage increment (a further 5 % of
+the normal flow target at each drought stage, 15 % in total at L5) and sets
+`zone_vshift_*` to +0.03 of capacity, so the system holds more NYC storage at
+the cost of downstream Decree flow. It is built by
 `build_contrast_dv()` and its feasibility is checked with
 `compute_constraint_violations`.
 

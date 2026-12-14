@@ -737,7 +737,7 @@ DETERMINISM_N_REPEATS: int = int(os.environ.get("NYCOPT_DETERMINISM_REPEATS", "5
 DETERMINISM_N_PERTURBED: int = int(os.environ.get("NYCOPT_DETERMINISM_PERTURBED", "3"))
 
 #: Initial per-DV perturbation, as a fraction of each DV's bound range. Random
-#: 36-DV vectors are ~1% feasible under the two DV-space formal constraints, so policies
+#: DV vectors are ~1% feasible under the two DV-space formal constraints, so policies
 #: are drawn as small perturbations of the (feasible) baseline and accepted
 #: only when ``compute_constraint_violations`` is exactly [0, 0]; the fraction
 #: halves when acceptance stalls.
@@ -1865,7 +1865,7 @@ TEV_RETRY_FAILED: bool = os.environ.get("NYCOPT_TEV_RETRY_FAILED", "0") == "1"
 # ---------------------------------------------------------------------------
 # Inputs
 # ---------------------------------------------------------------------------
-#: Formulation of every policy in every set (the campaign FFMP; 36 DVs).
+#: Formulation of every policy in every set (the campaign FFMP; 32 DVs).
 TEV_FORMULATION: str = "ffmp"
 
 #: MOEA slug the campaign sets live under.

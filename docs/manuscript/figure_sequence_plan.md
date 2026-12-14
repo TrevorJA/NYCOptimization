@@ -72,9 +72,9 @@ Narrative: the search ensemble is a design choice (1); the system and the experi
 
 <img src="../../figures/manuscript/fig01_network_schematic.png" width="330"> <img src="../../outputs/figures/historic/ffmp_obj8/policy_inspection/rules_baseline.png" width="400">
 
-- **Panels.** Left: network schematic of the NYC reservoirs, diversions, the Montague and Trenton flow-target gauges and the flood-stage gauges. Right: the current FFMP rules in five panels: (a) storage-zone boundaries, (b) spill-mitigation releases, (c) diversion curtailments, (d) flow-target curtailments, (e) minimum daily release. Each right-hand panel is tagged with its decision-variable group and count (Table 3).
+- **Panels.** Left: network schematic of the NYC reservoirs, diversions, the Montague and Trenton flow-target gauges and the flood-stage gauges. Right: the current FFMP rules in five panels: (a) storage-zone boundaries, (b) spill-mitigation releases, (c) diversion curtailments, (d) flow-target curtailments, (e) minimum daily release. Panels (a) to (d) are each tagged with their decision-variable group and count (Table 3); (e) is fixed at the FFMP schedules and is not a decision-variable group.
 - **Data.** Model topology; the default FFMP decision vector rendered as rules.
-- **Purpose.** Orients the reader to where objectives are computed and what the 36 decision variables move. Under Option 2 the right panel moves to the HIST paper and this becomes the schematic alone.
+- **Purpose.** Orients the reader to where objectives are computed and what the 32 decision variables move. Under Option 2 the right panel moves to the HIST paper and this becomes the schematic alone.
 - **Status.** Rendered, both halves (the rules file is under `outputs/`, local only). Decision-variable tags not yet drawn.
 
 ### Figure 3. Experimental overview
@@ -142,7 +142,7 @@ Narrative: the search ensemble is a design choice (1); the system and the experi
 
 ### Figure 10. What the designs' policies do differently
 
-- **Panels.** (a) Bound-normalized ranges of the 36 decision variables for each design's robust subset, grouped by rule family, with current FFMP marked. (b) The rules of each design's most robust policy against FFMP, in the Figure 2 layout.
+- **Panels.** (a) Bound-normalized ranges of the 32 decision variables for each design's robust subset, grouped by rule family, with current FFMP marked. (b) The rules of each design's most robust policy against FFMP, in the Figure 2 layout.
 - **Data.** Decision vectors of the re-evaluated sets.
 - **Purpose.** Turns the design effect into an operational statement: which rules a hazard-filled search moves that an i.i.d. or historical search does not. In the combined paper this is also the operational content of RQ1. Templates: Cohen et al. (2021, Figs. 8 and 9); Trindade et al. (2017, Fig. 7).
 - **Status.** Builder (`dv_ranges.plot_dv_ranges`, `policy_rules_compact.plot_policy_rules_grid`).
@@ -171,7 +171,7 @@ Working narrative (an assumption to confirm): the FFMP's negotiated constants ca
 
 <img src="../../outputs/figures/historic/ffmp_obj8/policy_inspection/rules_baseline.png" width="420">
 
-- **Panels.** (a) Storage-zone boundaries, (b) spill-mitigation releases, (c) diversion curtailments, (d) flow-target curtailments, (e) minimum daily release, each tagged with its decision-variable group, count and bounds.
+- **Panels.** (a) Storage-zone boundaries, (b) spill-mitigation releases, (c) diversion curtailments, (d) flow-target curtailments, (e) minimum daily release. Panels (a) to (d) are each tagged with their decision-variable group, count and bounds; (e) is fixed at the FFMP schedules and is not a decision-variable group.
 - **Data.** The default FFMP decision vector and the search bounds.
 - **Purpose.** Explains the incumbent policy and shows that the decision space is a bounded perturbation of negotiated rules. A full figure here; half a figure in Sequence 1. Templates: Kolesar and Serio (2011, Figs. 4 and 5); Quinn et al. (2019, Fig. 2).
 - **Status.** Rendered (local only). Tags and bounds not yet drawn.
@@ -199,7 +199,7 @@ Working narrative (an assumption to confirm): the FFMP's negotiated constants ca
 
 ### Figure 6. Which rules change
 
-- **Panels.** (a) Bound-normalized ranges of the 36 decision variables: the full set as grey bars, the FFMP-dominating subset in colour, FFMP marked, grouped by rule family. (b) The balanced policy's rules against FFMP in the Figure 2 layout.
+- **Panels.** (a) Bound-normalized ranges of the 32 decision variables: the full set as grey bars, the FFMP-dominating subset in colour, FFMP marked, grouped by rule family. (b) The balanced policy's rules against FFMP in the Figure 2 layout.
 - **Data.** Decision vectors of the HIST reference set.
 - **Purpose.** Identifies the levers that deliver the improvement and those the objectives leave unconstrained, which is the result a Decree party would read first. Templates: Herman et al. (2014, Fig. 10); Giuliani et al. (2014, Fig. 10).
 - **Status.** (a) Builder (`dv_ranges.plot_dv_ranges`). (b) Deck draft (HIST deck slide 8).
