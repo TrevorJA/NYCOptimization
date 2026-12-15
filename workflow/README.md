@@ -305,7 +305,9 @@ or archived), **optional** (never run), **superseded**.
 Python under `scripts/supplemental/` without a wrapper runs on the local
 machine; its docstring says so. `policy_dynamics_figures.py`,
 `policy_rules_compact_figures.py` and `simulation_api_check.py` are referenced
-nowhere and are kept as is.
+nowhere and are kept as is. `presentation_decision_variables.py` renders the
+decision-variable slide figures and the rules animation
+(`outputs/figures/presentation/`).
 
 ## Verifying changes locally (no HPC)
 

@@ -2347,6 +2347,15 @@ ENSOBJDYN_CACHE_DIR: Path = ENSOBJDYN_OUTPUT_ROOT / "cache"
 
 
 ###############################################################################
+# Decision-variable slide figures and the rules animation
+# (driver scripts/supplemental/presentation_decision_variables.py)
+###############################################################################
+
+#: Slide figures and ``rules_animation.gif`` (gitignored, regenerable).
+PRESENTATION_FIGURES_DIR: Path = _PROJECT_DIR / "outputs" / "figures" / "presentation"
+
+
+###############################################################################
 # E_test design scope: dry envelope and realizations per SOW
 # (docs/notes/methods/campaign_design.md §5, forcing_parameterization.md;
 #  SI Texts S6 and S8.5; drivers scripts/supplemental/dry_envelope_run.py,
