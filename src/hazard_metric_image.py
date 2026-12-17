@@ -8,8 +8,7 @@ the rank-to-normal transform, the Spearman clusters and normal-score PCA, the
 hazard-direction tail mask, the exact-snap tail-share limit, and the
 nearest-member effective sample size. Pure numpy/scipy/pandas; no matplotlib,
 no ``config``, no environment reads, so worker processes can import it.
-Settings: ``supplemental_config.SELDIAG_*``. Tests:
-``tests/test_hazard_selector_descriptors.py``.
+Settings: ``supplemental_config.SELDIAG_*``.
 """
 
 from __future__ import annotations

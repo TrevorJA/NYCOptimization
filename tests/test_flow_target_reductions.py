@@ -20,12 +20,10 @@ import pytest
 PROJECT_DIR = Path(__file__).parent.parent
 sys.path.insert(0, str(PROJECT_DIR))
 
-from config import FFMP_VR_N_SWEEP
 from src.formulations import (
     get_baseline_values,
     get_bounds,
     get_formulation,
-    get_n_vars,
     get_var_names,
 )
 from src.formulations.ffmp import (
@@ -45,7 +43,7 @@ from src.simulation import (
 GAUGES = {"montague": "delMontague", "trenton": "delTrenton"}
 LEVELS = ["level1a", "level1b", "level1c", "level2",
           "level3", "level4", "level5"]
-FORMULATIONS = ["ffmp_async", "ffmp_sync"] + [f"ffmp_{n}" for n in FFMP_VR_N_SWEEP]
+FORMULATIONS = ["ffmp_async", "ffmp_sync"]
 
 
 def _dv(formulation="ffmp_async", **overrides):

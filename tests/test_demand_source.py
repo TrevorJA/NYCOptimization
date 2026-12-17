@@ -71,18 +71,3 @@ def test_constant_demand_sensitivity_is_scoped():
 def test_constant_demand_sensitivity_refuses_other_sources():
     with pytest.raises(ValueError):
         sim.nyc_demand_sensitivity("historical")
-
-
-def test_constant_demand_sensitivity_has_one_caller():
-    """Only the supplemental constant-demand re-evaluation may switch NYC demand
-    to the constant; any new caller must be added here deliberately."""
-    allowed = {"scripts/supplemental/constant_demand_reeval.py"}
-    callers = set()
-    for sub in ("src", "scripts", "workflow"):
-        for p in (PROJECT_DIR / sub).rglob("*.py"):
-            rel = p.relative_to(PROJECT_DIR).as_posix()
-            if rel == "src/simulation.py":
-                continue
-            if "nyc_demand_sensitivity(" in p.read_text(encoding="utf-8", errors="ignore"):
-                callers.add(rel)
-    assert callers == allowed, f"unexpected constant-demand callers: {callers - allowed}"

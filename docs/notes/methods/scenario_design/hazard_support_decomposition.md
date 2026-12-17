@@ -7,8 +7,7 @@ Zero simulation, every deliverable reduces persisted artifacts. Code:
 `scripts/supplemental/hazard_support_run.py` (stage A support membership, stage
 B design contrast) and `scripts/supplemental/hazard_support_figures.py`,
 configuration in `supplemental_config.py` (`HSD_*`), wrapper
-`workflow/supplemental/design_diagnostics/hazard_support_decomposition.sh`, tests
-`tests/test_hazard_support_decomposition.py`. Outputs under
+`workflow/supplemental/design_diagnostics/hazard_support_decomposition.sh`. Outputs under
 `outputs/supplemental/hazard_support_decomposition/{tables,figures}/`.*
 
 ---

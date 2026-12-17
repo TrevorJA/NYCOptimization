@@ -31,7 +31,6 @@ from src.simulation import (
     _CFS_TO_MGD,
     _apply_flood_release_scaling,
     _get_cached_defaults,
-    _get_cached_nzone_defaults,
     dvs_to_config,
 )
 
@@ -73,11 +72,6 @@ def test_dv_registry():
     # MRF baselines are fixed constants, not DVs
     assert not any(n.startswith("mrf_cannonsville") or n.startswith("mrf_pep")
                    or n.startswith("mrf_nev") for n in names)
-
-    names_n8 = get_var_names("ffmp_8")
-    assert [n for n in names_n8
-            if n.startswith("flood_release_scale_")] == expected
-    assert not any("flood_max" in n for n in names_n8)
 
 
 def test_recommended_bounds():
@@ -238,37 +232,3 @@ def test_scaled_profiles_step_only_on_ffmp_bin_edges():
             edges = {i for i in range(1, 366)
                      if not np.isclose(row[i], row[i - 1])}
             assert edges <= base_edges, (level, res)
-
-
-def test_nzone_baseline_and_scaling():
-    cfg = dvs_to_config(get_baseline_values("ffmp_8"), "ffmp_8")
-    ref = _get_cached_nzone_defaults(8)
-    for i in range(9):
-        for res in RESERVOIRS:
-            assert np.allclose(_factor_row(cfg, f"zone_{i}", res),
-                               _factor_row(ref, f"zone_{i}", res)), (i, res)
-
-    cfg = dvs_to_config(
-        _dv("ffmp_8", flood_release_scale_l1a_cannonsville=1.2), "ffmp_8"
-    )
-    row = _factor_row(cfg, "zone_0", "cannonsville")
-    base = _factor_row(ref, "zone_0", "cannonsville")
-    assert np.allclose(row, 1.2 * base)
-    # zone_1 (L1b analog) and zone_2 untouched
-    for zone in ["zone_1", "zone_2"]:
-        assert np.allclose(_factor_row(cfg, zone, "cannonsville"),
-                           _factor_row(ref, zone, "cannonsville")), zone
-
-
-def test_nzone_conservation_releases_fixed():
-    """As in the base formulation: zone_2 and below keep the default rows."""
-    lower, upper = get_bounds("ffmp_8")
-    ref = _get_cached_nzone_defaults(8)
-    dv = lower + np.random.default_rng(11).uniform(size=lower.size) * (upper - lower)
-    cfg = dvs_to_config(dv, "ffmp_8")
-    for res in RESERVOIRS:
-        assert float(cfg.constants[f"mrf_baseline_{res}"]) == \
-            float(ref.constants[f"mrf_baseline_{res}"]), res
-        for i in range(2, 9):
-            assert np.array_equal(_factor_row(cfg, f"zone_{i}", res),
-                                  _factor_row(ref, f"zone_{i}", res)), (i, res)

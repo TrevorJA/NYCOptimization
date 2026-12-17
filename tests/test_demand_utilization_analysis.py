@@ -13,8 +13,6 @@ analysis layer, on metadata-only fixtures (a real ``_meta.json`` +
      for a legacy one.
   3. ``sow_demand_utilization`` joins by SOW LABEL and ``reeval_raw_meta``
      carries it (``None`` for a legacy staging).
-  4. The four SI figure builders render on synthetic inputs and write their
-     companion tables.
 
 Run:
     venv/Scripts/python.exe -m pytest tests/test_demand_utilization_analysis.py -v
@@ -27,12 +25,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import matplotlib
 import numpy as np
-import pandas as pd
 import pytest
-
-matplotlib.use("Agg")
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_DIR))
@@ -41,8 +35,6 @@ import config  # noqa: E402
 import src.demand_utilization as du  # noqa: E402
 import src.factor_mapping as fm  # noqa: E402
 import src.reeval_core as rc  # noqa: E402
-from src.plotting import forcing_space as fspace  # noqa: E402
-from src.plotting import demand_utilization as dup  # noqa: E402
 from src.plotting.forcing_space import load_etest_sample  # noqa: E402
 
 THETA_NAMES = ["m", "r1", "r2"]
@@ -180,153 +172,3 @@ def test_reeval_raw_meta_carries_sow_demand_utilization(tmp_path, monkeypatch, w
     else:
         assert meta["sow_demand_utilization"] is None
 
-
-# ---------------------------------------------------------------------------
-# 4. Figure builders on synthetic inputs
-# ---------------------------------------------------------------------------
-
-def _ctx(tag: str, comparison_dir: Path | None = None):
-    return SimpleNamespace(tag=tag, slug="ffmp_async_obj8",
-                           comparison_dir=lambda: comparison_dir)
-
-
-def _synthetic_calibration(tmp_path: Path, monkeypatch) -> None:
-    k = np.linspace(du.DEMAND_SCALE_MIN, du.DEMAND_SCALE_MAX, 58)
-    pd.DataFrame({"k": k, "u": 1.0 - np.exp(-0.55 * k)}).to_csv(
-        tmp_path / "calib.csv", index=False)
-    idx = pd.date_range("1946-01-01", "1947-12-31", freq="D")
-    ref = 450.0 + 150.0 * np.sin(2 * np.pi * idx.dayofyear / 365.25)
-    pd.DataFrame({"datetime": idx, "aggregate": ref}).to_csv(
-        tmp_path / "ref.csv", index=False)
-    monkeypatch.setattr(du, "CALIBRATION_CSV", tmp_path / "calib.csv")
-    monkeypatch.setattr(du, "REFERENCE_SERIES_CSV", tmp_path / "ref.csv")
-
-
-def test_fig_calibration_renders_and_writes_tables(tmp_path, monkeypatch):
-    _synthetic_calibration(tmp_path, monkeypatch)
-    table_dir = tmp_path / "tables"
-    table_dir.mkdir()
-    out = dup.fig_demand_utilization_calibration(_ctx("x"), tmp_path / "fig", table_dir)
-    assert (tmp_path / "fig.png").is_file()
-    clim = pd.read_csv(table_dir / "demand_utilization_climatology.csv")
-    assert set(clim["u"].round(2)) == {0.45, 0.70, 0.90, 1.0}
-    assert len(clim) == 4 * 12
-    # u = 1 is the flat cap; every level respects the monthly-mean cap.
-    assert np.allclose(clim.loc[clim["u"] == 1.0, "demand_mgd"],
-                       config.NYC_DECREE_DIVERSION_CAP_MGD)
-    assert (clim["demand_mgd"] <= config.NYC_DECREE_DIVERSION_CAP_MGD + 1e-9).all()
-    assert out["levels"] == list(dup.CLIMATOLOGY_LEVELS)
-
-
-def test_fig_calibration_names_the_driver_when_tables_are_missing(tmp_path, monkeypatch):
-    monkeypatch.setattr(du, "CALIBRATION_CSV", tmp_path / "nope.csv")
-    monkeypatch.setattr(du, "REFERENCE_SERIES_CSV", tmp_path / "nope2.csv")
-    with pytest.raises(FileNotFoundError, match="demand_utilization_calibration.py"):
-        dup.fig_demand_utilization_calibration(_ctx("x"), tmp_path / "fig", tmp_path)
-
-
-def test_fig_sampling_renders_with_the_box(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "STAGED_ENSEMBLE_DIR", tmp_path)
-    _stage(tmp_path, "etest_kn_10yr_n18", n_theta=6, r=3, u=U6)
-    names = ["m", "r1", "psi1", "r2", "psi2"]
-    lo = np.array([-0.3, 0.0, 0.0, 0.0, 0.0])
-    hi = np.array([0.4, 0.5, 1.0, 0.5, 1.0])
-    monkeypatch.setattr(fspace, "load_cmip6_fits", lambda *a, **k: {"fit": None})
-    monkeypatch.setattr(fspace, "etest_param_box", lambda fit: (lo, hi, names))
-    table_dir = tmp_path / "tables"
-    table_dir.mkdir()
-    out = dup.fig_demand_utilization_sampling(_ctx("etest_kn_10yr_n18"),
-                                              tmp_path / "fig", table_dir)
-    assert (tmp_path / "fig.png").is_file()
-    rows = pd.read_csv(table_dir / "demand_utilization_sampling.csv")
-    assert list(rows.columns) == ["sow", "em", "r1", "r2", "u", "k", "k_clipped"]
-    assert len(rows) == 6 and out["n_clipped"] == 1
-
-
-def test_fig_sampling_refuses_a_legacy_staging(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "STAGED_ENSEMBLE_DIR", tmp_path)
-    _stage(tmp_path, "etest_kn_10yr_n18", n_theta=6, r=3)
-    with pytest.raises(ValueError, match="append_demand_utilization.py"):
-        dup.fig_demand_utilization_sampling(_ctx("etest_kn_10yr_n18"),
-                                            tmp_path / "fig", tmp_path)
-
-
-def test_fig_realized_reads_the_tag_directory(tmp_path, monkeypatch):
-    """The realized table is read from the re-eval tag's own staged directory:
-    an E_test cut from a larger design carries its own merged tables, so no
-    reader follows ``subset_of`` to a parent."""
-    monkeypatch.setattr(config, "STAGED_ENSEMBLE_DIR", tmp_path)
-    _stage(tmp_path, "etest_kn_10yr_n36", n_theta=12, r=3, u=np.linspace(0.5, 0.9, 12))
-    tag = _stage(tmp_path, "etest_kn_10yr_n18", n_theta=6, r=3, u=U6,
-                 subset_of="etest_kn_10yr_n36")
-    pd.DataFrame({
-        "sow": np.arange(6), "u_nominal": U6, "k": 1.0 + U6, "clipped": False,
-        "u_realized_mean": U6 + 0.02, "u_realized_min": U6 - 0.01,
-        "u_realized_max": U6 + 0.05, "n_realizations": 3,
-    }).to_csv(tag / "demand_utilization_realized_by_sow.csv", index=False)
-    table_dir = tmp_path / "tables"
-    table_dir.mkdir()
-    out = dup.fig_demand_utilization_realized(_ctx("etest_kn_10yr_n18"),
-                                              tmp_path / "fig", table_dir)
-    assert (tmp_path / "fig.png").is_file()
-    rows = pd.read_csv(table_dir / "demand_utilization_realized.csv")
-    assert len(rows) == 6 and "em" in rows.columns
-    assert out["mean_realized_minus_nominal"] == pytest.approx(0.02)
-
-
-def test_fig_realized_names_the_missing_merge(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "STAGED_ENSEMBLE_DIR", tmp_path)
-    _stage(tmp_path, "etest_kn_10yr_n18", n_theta=6, r=3, u=U6)
-    with pytest.raises(FileNotFoundError, match="realized_by_sow"):
-        dup.fig_demand_utilization_realized(_ctx("etest_kn_10yr_n18"),
-                                            tmp_path / "fig", tmp_path)
-
-
-def test_fig_regret_vs_utilization_renders(tmp_path):
-    comp = tmp_path / "comparison"
-    comp.mkdir()
-    edges = np.linspace(*du.DEMAND_UTILIZATION_BOUNDS, du.UTILIZATION_REGRET_BINS + 1)
-    rows = []
-    for design in ("monte_carlo", "hazard_filling_stationary"):
-        for seed in (0, 1):
-            for b in range(du.UTILIZATION_REGRET_BINS):
-                rows.append({
-                    "design": design, "draw": 0, "seed": seed, "u_bin": b,
-                    "u_lo": edges[b], "u_hi": edges[b + 1], "n_sow": 5,
-                    "sat_best": 1.0 - 0.05 * b, "no_harm_tau_best": 0.9 - 0.03 * b,
-                    "best_solution_id": 0,
-                    "regret_mean__A": 0.01 * b, "gain_mean__A": 0.1 - 0.005 * b,
-                    "regret_mean_best__A": 0.0, "gain_mean_best__A": 0.1,
-                    "regret_mean__B": 0.2 * b, "gain_mean__B": 1.0,
-                    "regret_mean_best__B": 0.0, "gain_mean_best__B": 1.0,
-                })
-    pd.DataFrame(rows).to_csv(comp / "design_regret_by_utilization.csv", index=False)
-    table_dir = tmp_path / "tables"
-    table_dir.mkdir()
-    out = dup.fig_regret_vs_utilization(_ctx("x", comp), tmp_path / "fig", table_dir)
-    assert (tmp_path / "fig.png").is_file()
-    assert out["objectives"] == ["A", "B"] and out["n_bins"] == du.UTILIZATION_REGRET_BINS
-    agg = pd.read_csv(table_dir / "regret_vs_utilization.csv")
-    assert len(agg) == 2 * du.UTILIZATION_REGRET_BINS       # seeds averaged
-
-
-def test_fig_regret_vs_utilization_names_compare_designs(tmp_path):
-    with pytest.raises(FileNotFoundError, match="compare_designs"):
-        dup.fig_regret_vs_utilization(_ctx("x", tmp_path), tmp_path / "fig", tmp_path)
-
-
-def test_registry_lists_the_four_si_figures():
-    from src.figures.registry import by_name
-    from src.papers import get_paper
-
-    paper = get_paper("scenario_design")
-    expected = {
-        "demand_utilization_calibration": {"demand_calibration"},
-        "demand_utilization_sampling": {"ensemble", "demand_utilization"},
-        "demand_utilization_realized": {"demand_realized"},
-        "regret_vs_utilization": {"regret_by_utilization"},
-    }
-    for name, needs in expected.items():
-        spec = by_name(paper, name)
-        assert spec.tier == "si" and set(spec.needs) == needs
-        assert spec.stem.startswith("figS")

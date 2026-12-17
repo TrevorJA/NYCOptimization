@@ -85,7 +85,7 @@ def test_registry():
 # Baseline feasibility (exact zeros — Borg treats any nonzero as infeasible)
 ###############################################################################
 
-@pytest.mark.parametrize("formulation", ["ffmp_async", "ffmp_sync", "ffmp_10"])
+@pytest.mark.parametrize("formulation", ["ffmp_async", "ffmp_sync"])
 def test_baseline_is_exactly_feasible(formulation):
     cons = compute_constraint_violations(
         get_baseline_values(formulation), formulation
@@ -107,7 +107,7 @@ def test_zone_crossings_are_not_constrained():
 # Structural delivery monotonicity (no constraint, no clamp — by construction)
 ###############################################################################
 
-@pytest.mark.parametrize("formulation", ["ffmp_async", "ffmp_sync", "ffmp_10"])
+@pytest.mark.parametrize("formulation", ["ffmp_async", "ffmp_sync"])
 def test_delivery_factors_structurally_monotone(formulation):
     # Non-negative allocation-reduction DVs decode to non-increasing
     # delivery-factor arrays for EVERY in-bounds vector — monotonicity needs

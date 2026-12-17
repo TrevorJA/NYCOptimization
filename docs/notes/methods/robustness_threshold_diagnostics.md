@@ -10,8 +10,7 @@ Zero simulation. Code: `scripts/supplemental/robustness_threshold_anchor.py`
 `scripts/supplemental/criteria_reanchoring.py` (the per-axis re-anchoring
 audit on the production cube), configuration `RTD_*` in
 `supplemental_config.py`, wrapper
-`workflow/supplemental/results_diagnostics/robustness_threshold_diagnostics.sh`, tests
-`tests/test_robustness_threshold_diagnostics.py`. Outputs under
+`workflow/supplemental/results_diagnostics/robustness_threshold_diagnostics.sh`. Outputs under
 `outputs/supplemental/robustness_threshold_diagnostics/{cache,tables,figures}/`.
 
 ## 0. Question and substrate

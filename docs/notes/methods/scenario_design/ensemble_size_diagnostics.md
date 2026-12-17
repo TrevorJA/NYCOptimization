@@ -8,8 +8,7 @@ of both matched search designs at the fixed record length L = 10 yr. Code:
 NFE reading, figures), pure statistics in `src/ensemble_size_stats.py`,
 configuration in `supplemental_config.py` (`ESD_*`), wrappers
 `workflow/supplemental/ensemble_size_{hazard,library_stage,library_eval,analysis}.sh`,
-env file `workflow/envs/ensemble_size_diagnostics.env`, tests
-`tests/test_ensemble_size_diagnostics.py`. Outputs under
+env file `workflow/envs/ensemble_size_diagnostics.env`. Outputs under
 `outputs/supplemental/ensemble_size_diagnostics/{tables,figures,library}/`.
 The campaign itself is stated in `campaign_design.md`.*
 

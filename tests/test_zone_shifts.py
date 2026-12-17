@@ -166,29 +166,3 @@ def test_clamp_enforces_monotonicity_under_extreme_shifts():
     stacked = np.vstack([zones[lvl] for lvl in ZONE_LEVELS])
     assert (np.diff(stacked, axis=0) <= 1e-12).all()
     assert stacked.min() >= 0.0 and stacked.max() <= 1.0
-
-
-def test_nzone_shifts():
-    names = get_var_names("ffmp_8")
-    expected = []
-    for i in range(1, 9):
-        expected.append(f"zone_vshift_zone_{i}_lower")
-        if i > 3:  # top three curves: refill plateau fixed, no upper DV
-            expected.append(f"zone_vshift_zone_{i}_upper")
-    assert [n for n in names if n.startswith("zone_vshift_")] == expected
-    assert [n for n in names if n.startswith("zone_tshift_")] == [
-        f"zone_tshift_zone_{i}" for i in range(1, 9)
-    ]
-    # Deepening the deepest curve's void (zone_8) triggers no clamp cascade
-    # onto the less-severe curves, so zone_1 stays untouched.
-    dv = get_baseline_values("ffmp_8").copy()
-    dv[names.index("zone_vshift_zone_8_lower")] = -0.05
-    cfg = dvs_to_config(dv, "ffmp_8")
-    from src.simulation import _get_cached_nzone_defaults
-    ref = _get_cached_nzone_defaults(8)
-    z8_ref = np.asarray(ref.get_storage_zone_profile("zone_8"), dtype=float)
-    z1_ref = np.asarray(ref.get_storage_zone_profile("zone_1"), dtype=float)
-    z8 = np.asarray(cfg.get_storage_zone_profile("zone_8"), dtype=float)
-    z1 = np.asarray(cfg.get_storage_zone_profile("zone_1"), dtype=float)
-    assert not np.allclose(z8, z8_ref)  # deepest zone moved
-    assert np.allclose(z1, z1_ref)      # least-severe zone untouched

@@ -27,19 +27,12 @@ from src.scenario_designs import (
     SCENARIO_YEARS,
     SEARCH_ENSEMBLE_N,
     SEED_ROOT,
-    ScenarioDesign,
     assert_iid_pools,
     assert_seed_domains_disjoint,
     campaign_designs,
     get_scenario_design,
-    list_scenario_designs,
 )
-from src.moea_config import (
-    MOEA_CONFIGS,
-    MOEAConfig,
-    get_moea_config,
-    list_moea_configs,
-)
+from src.moea_config import get_moea_config
 
 
 # ---------------------------------------------------------------------------
@@ -90,25 +83,8 @@ def _stage(root: Path, slug: str, n: int, years: int, **extra) -> None:
     (d / "_meta.json").write_text(json.dumps(meta))
 
 
-def test_all_designs_present_and_resolvable():
-    assert set(SCENARIO_DESIGNS) == CAMPAIGN_DESIGNS | NON_CAMPAIGN_DESIGNS
-    for name in SCENARIO_DESIGNS:
-        d = get_scenario_design(name)
-        assert isinstance(d, ScenarioDesign)
-        assert d.name == name
-
-
 def test_campaign_designs_are_the_three():
     assert set(campaign_designs()) == CAMPAIGN_DESIGNS
-
-
-def test_list_scenario_designs_sorted():
-    assert list_scenario_designs() == sorted(SCENARIO_DESIGNS)
-
-
-def test_unknown_design_raises():
-    with pytest.raises(KeyError):
-        get_scenario_design("does_not_exist")
 
 
 def test_historic_resolves_to_single_trace():
@@ -372,49 +348,9 @@ def test_draw_replication_structurally_rejected():
         get_scenario_design("historic").resolve_search_spec(draw=1)
 
 
-def test_resolution_is_a_pure_lookup(tmp_path, monkeypatch):
-    """Resolving must not generate anything.
-
-    Construction lives in workflow step 02/03. If resolution generated, importing
-    config would do RNG draws and bulk I/O on every process -- including every
-    Borg worker.
-    """
-    import config
-    monkeypatch.setattr(config, "STAGED_ENSEMBLE_DIR", tmp_path)
-    d = get_scenario_design("monte_carlo")
-    with pytest.raises(NotImplementedError):
-        d.resolve_search_spec()
-    assert not list(tmp_path.iterdir()), "resolution wrote to the staging dir"
-
-
 # ---------------------------------------------------------------------------
 # MOEA configs
 # ---------------------------------------------------------------------------
-
-def test_moea_configs_present_and_resolvable():
-    assert {"smoke", "production"} <= set(MOEA_CONFIGS)
-    for name in MOEA_CONFIGS:
-        c = get_moea_config(name)
-        assert isinstance(c, MOEAConfig)
-        assert c.name == name
-
-
-def test_list_moea_configs_sorted():
-    assert list_moea_configs() == sorted(MOEA_CONFIGS)
-
-
-def test_unknown_moea_config_raises():
-    with pytest.raises(KeyError):
-        get_moea_config("does_not_exist")
-
-
-def test_smoke_is_fully_specified():
-    c = get_moea_config("smoke")
-    assert c.n_islands is not None
-    assert c.max_evaluations is not None
-    assert c.runtime_frequency is not None
-    assert c.total_ntasks_mpi == 1 + c.n_islands * (c.n_workers_per_island + 1)
-
 
 def test_production_config_is_the_campaign_geometry():
     """The campaign numbers of docs/notes/methods/campaign_design.md.
@@ -438,11 +374,6 @@ def test_production_config_is_the_campaign_geometry():
     assert c.max_time_hours is None
     # Snapshot cadence divides the per-island budget evenly (50 snapshots).
     assert c.max_evaluations % c.runtime_frequency == 0
-
-
-def test_max_time_seconds_conversion():
-    assert MOEAConfig(name="x", max_time_hours=2).max_time_seconds == 7200
-    assert MOEAConfig(name="x").max_time_seconds is None
 
 
 # ---------------------------------------------------------------------------

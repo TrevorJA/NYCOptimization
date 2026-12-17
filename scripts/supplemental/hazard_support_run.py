@@ -79,7 +79,7 @@ MC_DESIGN = "monte_carlo"
 
 
 ###############################################################################
-# Stage A - pure helpers (tested in tests/test_hazard_support_decomposition.py)
+# Stage A - pure helpers
 ###############################################################################
 
 def robust_bounds(H: np.ndarray, lo_pct: float, hi_pct: float) -> tuple:

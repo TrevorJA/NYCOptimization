@@ -72,7 +72,7 @@ from src.scenario_designs import get_scenario_design  # noqa: E402
 
 
 ###############################################################################
-# Pure helpers (tested in tests/test_hf_design_metrics.py)
+# Pure helpers
 ###############################################################################
 
 def scaled_coordinates(H: np.ndarray, lo: np.ndarray, hi: np.ndarray, *, clip: bool) -> np.ndarray:
