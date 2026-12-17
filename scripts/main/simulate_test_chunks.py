@@ -50,7 +50,7 @@ def _load_policies(formulation: str) -> tuple[np.ndarray, bool]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--formulation", default="ffmp")
+    parser.add_argument("--formulation", default="ffmp_async")
     parser.add_argument("--seed", type=int, default=None)
     args = parser.parse_args()
 

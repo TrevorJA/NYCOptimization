@@ -1,16 +1,17 @@
 """
-registry.py - The single figure registry: every figure, tiered and ordered.
+registry.py - The figure registry machinery: specs, context, lookups.
 
-One registry drives all figure rendering (``scripts/main/figures.py``). Each
-:class:`FigureSpec` names its tier, figure number, manuscript section, data
-needs, and builder; tuple order is render order. Tiers:
+Each paper (``src/papers.py``) has its own figure sequence, a tuple of
+:class:`FigureSpec` in ``src/figures/{paper}.py``; tuple order is render
+order. The builders in ``src/plotting/`` are shared, so a figure both papers
+use is listed in both sequences. One driver renders them
+(``scripts/main/figures.py``). Each spec names its tier, figure number,
+manuscript section, data needs, and builder. Tiers:
 
-- ``manuscript``: the numbered main-text sequence (``figures/manuscript/``,
-  manuscript style, git-tracked). Every cross-design robustness panel shows
-  E_test re-evaluated quantities only; search-time objectives are shown per
-  design and never compared across designs.
-- ``si``: supporting-information figures (``figures/si/``, manuscript style,
-  machine-local and not tracked).
+- ``main``: the numbered main-text sequence (``papers/{paper}/figures/main/``,
+  manuscript style, git-tracked).
+- ``si``: supporting-information figures (``papers/{paper}/figures/si/``,
+  manuscript style, machine-local and not tracked).
 - ``exploratory``: internal diagnostics (``outputs/figures/_exploratory/...``,
   dense style, gitignored).
 
@@ -23,15 +24,17 @@ annotations.
 
 from __future__ import annotations
 
+import importlib
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
 import config
+from src.papers import Paper, get_paper
 
 #: Valid tiers, in display order.
-TIERS = ("manuscript", "si", "exploratory")
+TIERS = ("main", "si", "exploratory")
 
 #: Data needs produced by the re-evaluation on one E_test tag; a figure
 #: without any of them is design support (``FigureContext.tables``).
@@ -70,10 +73,23 @@ class FigureContext:
     """
 
     def __init__(self, reeval_tag: Optional[str] = None,
-                 slug: Optional[str] = None):
+                 slug: Optional[str] = None,
+                 paper: Optional[Paper] = None):
         self.tag = reeval_tag or default_reeval_tag()
         self.slug = slug or self._resolve_slug()
+        self._paper = paper
         self._results = None
+
+    @property
+    def paper(self) -> Paper:
+        """The paper being rendered; ``NYCOPT_PAPER`` when none was passed.
+
+        Resolved on first use, so a driver that reads only scored tables of
+        one design builds a context without selecting a paper.
+        """
+        if self._paper is None:
+            self._paper = get_paper()
+        return self._paper
 
     def _resolve_slug(self) -> str:
         """The campaign slug for this tag, non-fatally.
@@ -92,11 +108,14 @@ class FigureContext:
             return config.CAMPAIGN_RESULTS_SLUG
 
     def results(self) -> dict:
-        """Every design's loaded re-eval cube + scorecard (+ incumbent)."""
+        """The paper's designs: re-eval cube + scorecard (+ incumbent) each."""
         if self._results is None:
             from src import results_data as rd
+            from src.plotting.style import DESIGN_ORDER
+            designs = [d for d in DESIGN_ORDER if d in self.paper.designs]
             try:
-                self._results = rd.load_design_results(self.tag, slug=self.slug)
+                self._results = rd.load_design_results(self.tag, slug=self.slug,
+                                                       designs=designs)
             except FileNotFoundError as exc:
                 raise FileNotFoundError(
                     f"raw re-eval cubes for tag '{self.tag}' are not on this "
@@ -134,8 +153,9 @@ class FigureSpec:
     Attributes:
         name: Stable slug (output stem for si/exploratory tiers).
         builder: ``(ctx, out_stub, table_dir) -> dict | list | None``.
-        tier: ``"manuscript" | "si" | "exploratory"``.
-        number: Manuscript/SI figure number (None for exploratory).
+        tier: ``"main" | "si" | "exploratory"``.
+        number: Main-text/SI figure number (None when not yet placed in
+            the sequence, and for exploratory figures).
         section: Manuscript anchor, e.g. ``"4.3"`` ("" if none).
         kind: Companion-table subdir under ``figure_tables/``.
         needs: Data requirements, subset of
@@ -175,7 +195,7 @@ class FigureSpec:
         handed the resulting stub and must save to it verbatim, so what
         ``figures.py`` reports and what lands on disk cannot drift apart.
         """
-        if self.tier == "manuscript" and self.number is not None:
+        if self.tier == "main" and self.number is not None:
             stem = f"fig{self.number:02d}_{self.name}"
         elif self.tier == "si" and self.number is not None:
             stem = f"figS{self.number:02d}_{self.name}"
@@ -189,15 +209,16 @@ class FigureSpec:
             stem = f"{stem}_{profile_target()['key']}"
         return stem
 
-    def out_dir(self) -> Path:
-        """The tier's output directory (created)."""
-        if self.tier == "manuscript":
-            p = config.MANUSCRIPT_FIG_DIR
-        elif self.tier == "si":
-            p = config.SI_FIG_DIR
-        else:
-            p = (config.FIG_EXPLORATORY_DIR / "comparison" / "figures"
-                 / self.kind)
+    def out_dir(self, paper: Paper) -> Path:
+        """The output directory of this figure for one paper (created).
+
+        Args:
+            paper: The paper being rendered; main and SI figures go to its
+                folder, exploratory figures to the shared outputs tree.
+        """
+        if self.tier in ("main", "si"):
+            return paper.figure_dir(self.tier)
+        p = config.FIG_EXPLORATORY_DIR / "comparison" / "figures" / self.kind
         p.mkdir(parents=True, exist_ok=True)
         return p
 
@@ -216,10 +237,9 @@ def legacy(builder: Callable) -> Callable:
     return _run
 
 
-def _lazy(module: str, attr: str, adapt: bool = False) -> Callable:
-    """Import a builder at call time (keeps registry import light)."""
+def lazy(module: str, attr: str, adapt: bool = False) -> Callable:
+    """Import a builder at call time (keeps sequence imports light)."""
     def _run(ctx, out_stub, table_dir):
-        import importlib
         fn = getattr(importlib.import_module(module), attr)
         fn = legacy(fn) if adapt else fn
         return fn(ctx, out_stub, table_dir)
@@ -227,338 +247,27 @@ def _lazy(module: str, attr: str, adapt: bool = False) -> Callable:
     return _run
 
 
-#: The figure sequence. Tuple order = render order. Manuscript numbers pick
-#: up after the methods figures (1 basin map, 2 experimental design, 3
-#: forcing space).
-FIGURES: tuple[FigureSpec, ...] = (
-    # ------------------------------------------------------------- manuscript
-    FigureSpec(
-        name="network_schematic",
-        builder=_lazy("src.plotting.network_schematic",
-                      "build_network_schematic"),
-        tier="manuscript", number=1, section="2",
-        kind="network_schematic", needs=frozenset({"rasterizer"}),
-        caption="Schematic of the Pywr-DRB components the re-optimization "
-                "acts on: NYC reservoirs, diversions, flow-target and "
-                "flood gauges (SVG + PNG).",
-    ),
-    FigureSpec(
-        name="forcing_space",
-        builder=_lazy("src.plotting.forcing_figure", "build_forcing_space"),
-        tier="manuscript", number=3, section="2",
-        kind="forcing_space", needs=frozenset({"ensemble", "fdc_cache"}),
-        caption="Construction of the deeply uncertain forcing space "
-                "(harmonic model, CMIP6 fits, sampled box, flow duration "
-                "curves).",
-    ),
-    FigureSpec(
-        name="ensemble_composition",
-        builder=_lazy("src.plotting.ensemble_composition",
-                      "fig_ensemble_composition"),
-        tier="manuscript", number=4, section="4.1",
-        kind="ensemble_composition", needs=frozenset({"hazard_images"}),
-        caption="Realized hazard-space composition of the MC and HF search "
-                "ensembles vs the candidate pool and the historical record.",
-    ),
-    FigureSpec(
-        name="pareto_set_parallel_axes",
-        builder=_lazy("src.plotting.pareto_parallel",
-                      "fig_pareto_parallel_axes", adapt=True),
-        tier="manuscript", number=5, section="4.2",
-        kind="parallel_coords", needs=frozenset({"cube"}),
-        caption="Each design's Pareto-approximate set on parallel axes, "
-                "colored by one search objective (objective results only; "
-                "no robustness).",
-    ),
-    FigureSpec(
-        name="criteria_robustness",
-        builder=_lazy("src.plotting.criteria_robustness",
-                      "fig_criteria_robustness"),
-        tier="manuscript", number=6, section="4.3",
-        kind="criteria", needs=frozenset({"criteria_scorecard"}),
-        caption="Robustness rankings: each design's policies sorted by "
-                "E_test satisficing robustness under each criterion set.",
-    ),
-    FigureSpec(
-        name="regret_vs_incumbent",
-        builder=_lazy("src.plotting.regret_headline",
-                      "fig_regret_vs_incumbent"),
-        tier="manuscript", number=7, section="4.4",
-        kind="robustness", needs=frozenset({"criteria_scorecard",
-                                            "figure_tables"}),
-        caption="All-Parties robustness vs regret frequency against the "
-                "FFMP incumbent (RQ1 headline); per-design non-dominated "
-                "frontier and the incumbent's own robustness as reference.",
-    ),
-    FigureSpec(
-        name="robustness_regret_surfaces",
-        builder=_lazy("src.plotting.factor_map_surfaces",
-                      "fig_robustness_regret_surfaces"),
-        tier="manuscript", number=8, section="4.3",
-        kind="factor_maps", needs=frozenset({"factor_mapping"}),
-        caption="Boosted-tree surfaces over the DU forcing space for each "
-                "design's max-robustness/min-regret policy: All-Parties "
-                "success/failure probability (top, + incumbent) and "
-                "high/low regret vs the incumbent (bottom).",
-    ),
-    # Three candidates for manuscript slot 9 (distinct stems); see TODO.md.
-    FigureSpec(
-        name="regret_surfaces",
-        builder=_lazy("src.plotting.factor_map_surfaces",
-                      "fig_regret_surfaces"),
-        tier="manuscript", number=9, section="4.4",
-        kind="regret_map", needs=frozenset({"factor_mapping"}),
-        caption="Regret over the DU space for the SAME compromise policies "
-                "as fig 8 (candidate A).",
-        per_focal=True,
-    ),
-    FigureSpec(
-        name="regret_surfaces_worst",
-        builder=_lazy("src.plotting.factor_map_surfaces",
-                      "fig_regret_surfaces_worst"),
-        tier="manuscript", number=9, section="4.4",
-        kind="regret_map", needs=frozenset({"factor_mapping"}),
-        caption="Regret over the DU space for each design's MOST-regretting "
-                "Pareto policy (candidate B).",
-        per_focal=True,
-    ),
-    FigureSpec(
-        name="regret_exposure",
-        builder=_lazy("src.plotting.factor_map_surfaces",
-                      "fig_regret_exposure"),
-        tier="manuscript", number=9, section="4.4",
-        kind="regret_map", needs=frozenset({"factor_mapping"}),
-        caption="Per-SOW share of each design's WHOLE front that stays "
-                "low-regret (candidate C; no policy selected).",
-        per_focal=True,
-    ),
-    # --------------------------------------------------------------------- si
-    FigureSpec(
-        name="satisficing_decomposition",
-        builder=_lazy("src.plotting.satisficing_diagnostics",
-                      "fig_satisficing_decomposition", adapt=True),
-        tier="si", number=1, section="4.3", kind="satisficing",
-        needs=frozenset({"cube", "scorecard"}),
-        caption="Univariate satisficing decomposition per objective axis.",
-    ),
-    FigureSpec(
-        name="conjunction_collapse",
-        builder=_lazy("src.plotting.satisficing_diagnostics",
-                      "fig_conjunction_collapse", adapt=True),
-        tier="si", number=2, section="4.3", kind="satisficing",
-        needs=frozenset({"cube", "scorecard"}),
-        caption="Joint satisficing collapse as axes are conjoined.",
-    ),
-    FigureSpec(
-        name="threshold_response",
-        builder=_lazy("src.plotting.satisficing_diagnostics",
-                      "fig_threshold_response", adapt=True),
-        tier="si", number=3, section="4.3", kind="satisficing",
-        needs=frozenset({"cube", "scorecard"}),
-        caption="Satisficing response to threshold placement per axis.",
-    ),
-    FigureSpec(
-        name="attainability_blockers",
-        builder=_lazy("src.plotting.satisficing_diagnostics",
-                      "fig_attainability_blockers", adapt=True),
-        tier="si", number=4, section="4.3", kind="satisficing",
-        needs=frozenset({"cube", "scorecard"}),
-        caption="Which axes block attainability across E_test SOWs.",
-    ),
-    FigureSpec(
-        name="pairwise_cosatisficing",
-        builder=_lazy("src.plotting.satisficing_diagnostics",
-                      "fig_pairwise_cosatisficing", adapt=True),
-        tier="si", number=5, section="4.3", kind="satisficing",
-        needs=frozenset({"cube", "scorecard"}),
-        caption="Pairwise co-satisficing structure between axes.",
-    ),
-    FigureSpec(
-        name="criterion_robustness_matrix",
-        builder=_lazy("src.plotting.criteria_comparison",
-                      "fig_criterion_robustness_matrix", adapt=True),
-        tier="si", number=6, section="4.3", kind="criteria",
-        needs=frozenset({"cube", "scorecard"}),
-        caption="Best/median robustness per criterion set and design.",
-    ),
-    FigureSpec(
-        name="criterion_collapse",
-        builder=_lazy("src.plotting.criteria_comparison",
-                      "fig_criterion_collapse", adapt=True),
-        tier="si", number=7, section="4.3", kind="criteria",
-        needs=frozenset({"cube", "scorecard"}),
-        caption="Collapse curves under each criterion set.",
-    ),
-    FigureSpec(
-        name="drought_flood_split",
-        builder=_lazy("src.plotting.criteria_comparison",
-                      "fig_drought_flood_split", adapt=True),
-        tier="si", number=8, section="4.3", kind="criteria",
-        needs=frozenset({"cube", "scorecard"}),
-        caption="Dry-axes vs flood-axis satisficing pincer.",
-    ),
-    FigureSpec(
-        name="robustness_cdf",
-        builder=_lazy("src.plotting.robustness_comparison",
-                      "fig_robustness_cdf_focal", adapt=True),
-        tier="si", number=9, section="4.3", kind="robustness_cdf",
-        needs=frozenset({"cube", "scorecard"}),
-        caption="Exceedance curves of joint focal-set robustness per design.",
-        per_focal=True,
-    ),
-    FigureSpec(
-        name="factor_maps_theta",
-        builder=_lazy("src.plotting.factor_maps",
-                      "fig_factor_maps_theta_focal", adapt=True),
-        tier="si", number=10, section="4.3", kind="factor_maps",
-        needs=frozenset({"cube", "scorecard", "ensemble"}),
-        caption="Raw pass/fail labels over the theta forcing space "
-                "(the unfitted companion of the surface maps).",
-        per_focal=True,
-    ),
-    FigureSpec(
-        name="search_convergence",
-        builder=_lazy("src.plotting.search_outcomes", "fig_search_outcomes"),
-        tier="si", number=11, section="4.2",
-        kind="search_outcomes", needs=frozenset(),
-        caption="Per-design MOEA runtime convergence (per-design scales; "
-                "search-time values are never compared across designs).",
-    ),
-    # The NYC entitlement-utilization axis of E_test (src.demand_utilization).
-    FigureSpec(
-        name="demand_utilization_calibration",
-        builder=_lazy("src.plotting.demand_utilization",
-                      "fig_demand_utilization_calibration"),
-        tier="si", number=12, section="3.4.1", kind="demand_utilization",
-        needs=frozenset({"demand_calibration"}),
-        caption="Calibration u(k) of the NYC demand scale on the reference "
-                "record and the monthly demand climatology implied at four "
-                "utilization levels.",
-    ),
-    FigureSpec(
-        name="demand_utilization_sampling",
-        builder=_lazy("src.plotting.demand_utilization",
-                      "fig_demand_utilization_sampling"),
-        tier="si", number=13, section="3.4.1", kind="demand_utilization",
-        needs=frozenset({"ensemble", "demand_utilization"}),
-        caption="The sampled (e^m, u) and (r1, u) planes of E_test with the "
-                "sampling box.",
-    ),
-    FigureSpec(
-        name="demand_utilization_realized",
-        builder=_lazy("src.plotting.demand_utilization",
-                      "fig_demand_utilization_realized"),
-        tier="si", number=14, section="3.4.1", kind="demand_utilization",
-        needs=frozenset({"demand_realized"}),
-        caption="Nominal versus realized NYC entitlement utilization per "
-                "E_test SOW (realized: the staged demand series over "
-                "complete FFMP years).",
-    ),
-    FigureSpec(
-        name="regret_vs_utilization",
-        builder=_lazy("src.plotting.demand_utilization",
-                      "fig_regret_vs_utilization"),
-        tier="si", number=15, section="4.4", kind="demand_utilization",
-        needs=frozenset({"regret_by_utilization"}),
-        caption="Per-objective regret and gain against the FFMP incumbent "
-                "across NYC entitlement-utilization bins (how much of any "
-                "re-optimization gain is contingent on demand).",
-    ),
-    # Single-policy profile (src.plotting.policy_profile): the policy named
-    # by NYCOPT_PROFILE_POLICY (default: the FFMP incumbent cube) on E_test.
-    # Unnumbered SI figures until adopted; stems carry the policy key.
-    FigureSpec(
-        name="policy_profile_distributions",
-        builder=_lazy("src.plotting.policy_profile",
-                      "fig_policy_profile_distributions"),
-        tier="si", number=None, section="4.3", kind="policy_profile",
-        needs=frozenset({"profile_cube", "ensemble"}),
-        caption="One policy: per-objective CDFs of the per-SOW values with "
-                "the adopted threshold.",
-        per_policy=True,
-    ),
-    FigureSpec(
-        name="policy_profile_satisficing",
-        builder=_lazy("src.plotting.policy_profile",
-                      "fig_policy_profile_satisficing"),
-        tier="si", number=None, section="4.3", kind="policy_profile",
-        needs=frozenset({"profile_cube", "ensemble"}),
-        caption="One policy: SOW satisficing fraction per adopted axis and "
-                "per criterion set.",
-        per_policy=True,
-    ),
-    FigureSpec(
-        name="policy_profile_failure_map_volume_utilization",
-        builder=_lazy("src.plotting.policy_profile",
-                      "fig_policy_profile_failure_map_volume_utilization"),
-        tier="si", number=None, section="4.3", kind="policy_profile",
-        needs=frozenset({"profile_cube", "ensemble"}),
-        caption="One policy: per-objective pass/fail of every SOW on the "
-                "(volume multiplier, utilization) plane; focal joint "
-                "criterion last.",
-        per_policy=True,
-    ),
-    FigureSpec(
-        name="policy_profile_failure_map_volume_seasonality",
-        builder=_lazy("src.plotting.policy_profile",
-                      "fig_policy_profile_failure_map_volume_seasonality"),
-        tier="si", number=None, section="4.3", kind="policy_profile",
-        needs=frozenset({"profile_cube", "ensemble"}),
-        caption="One policy: per-objective pass/fail of every SOW on the "
-                "(volume multiplier, seasonal amplitude) plane.",
-        per_policy=True,
-    ),
-    FigureSpec(
-        name="policy_profile_joint_failure_map",
-        builder=_lazy("src.plotting.policy_profile",
-                      "fig_policy_profile_joint_failure_map"),
-        tier="si", number=None, section="4.3", kind="policy_profile",
-        needs=frozenset({"profile_cube", "ensemble"}),
-        caption="One policy: logistic-regression factor map of the focal "
-                "joint criterion on the (annual mean flow scaling, NYC "
-                "allocation usage) and (annual mean flow scaling, seasonal "
-                "amplitude) planes, with the member conditions written out.",
-        per_policy=True,
-    ),
-    FigureSpec(
-        name="policy_profile_joint_failure_map_gbt",
-        builder=_lazy("src.plotting.policy_profile",
-                      "fig_policy_profile_joint_failure_map_gbt"),
-        tier="si", number=None, section="4.3", kind="policy_profile",
-        needs=frozenset({"profile_cube", "ensemble"}),
-        caption="One policy: the joint-criterion factor map with a "
-                "gradient-boosted classifier in place of the logistic "
-                "regression.",
-        per_policy=True,
-    ),
-    FigureSpec(
-        name="policy_profile_value_map_volume_utilization",
-        builder=_lazy("src.plotting.policy_profile",
-                      "fig_policy_profile_value_map_volume_utilization"),
-        tier="si", number=None, section="4.3", kind="policy_profile",
-        needs=frozenset({"profile_cube", "ensemble"}),
-        caption="One policy: per-SOW objective values on the (volume "
-                "multiplier, utilization) plane; failed-axis count last.",
-        per_policy=True,
-    ),
-)
+def sequence(paper: Paper) -> tuple[FigureSpec, ...]:
+    """A paper's figure sequence, ``src.figures.{paper.key}.FIGURES``."""
+    return importlib.import_module(f"src.figures.{paper.key}").FIGURES
 
 
-def by_tier(tier: str) -> tuple[FigureSpec, ...]:
-    """The registry restricted to one tier, in render order."""
+def by_tier(paper: Paper, tier: str) -> tuple[FigureSpec, ...]:
+    """A paper's sequence restricted to one tier, in render order."""
     if tier not in TIERS:
         raise ValueError(f"unknown tier {tier!r}; expected one of {TIERS}")
-    return tuple(s for s in FIGURES if s.tier == tier)
+    return tuple(s for s in sequence(paper) if s.tier == tier)
 
 
-def by_name(name: str) -> FigureSpec:
-    """Look up a spec by its slug or its numbered stem."""
-    for s in FIGURES:
+def by_name(paper: Paper, name: str) -> FigureSpec:
+    """Look up a spec of one paper by its slug or its numbered stem."""
+    for s in sequence(paper):
         if name in (s.name, s.stem):
             return s
-    raise KeyError(f"unknown figure '{name}'; see --list")
+    raise KeyError(f"unknown figure '{name}' in paper '{paper.key}'; "
+                   f"see --list")
 
 
-def by_kind(kind: str) -> tuple[FigureSpec, ...]:
-    """Every spec of one companion-table kind, in render order."""
-    return tuple(s for s in FIGURES if s.kind == kind)
+def by_kind(paper: Paper, kind: str) -> tuple[FigureSpec, ...]:
+    """Every spec of one companion-table kind in a paper, in render order."""
+    return tuple(s for s in sequence(paper) if s.kind == kind)

@@ -11,7 +11,7 @@
 #SBATCH --error=logs/ensemble_size_stage_%A_%a.err
 
 # Ensemble-size diagnostics, stage 2: regenerate + prep ONE library chunk per
-# array task (docs/notes/methods/ensemble_size_diagnostics.md §4.2).
+# array task (docs/notes/methods/scenario_design/ensemble_size_diagnostics.md §4.2).
 #
 # Task j regenerates chunk j of tables/library_plan.json from the stream-only
 # candidate pool (serial; ~2.1 s per realization, so ~35 min per 1,000-member

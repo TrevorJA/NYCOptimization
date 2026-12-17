@@ -15,7 +15,7 @@ panels read alike:
 
 Figure 8 (:func:`fig_robustness_regret_surfaces`) stacks both rows;
 :func:`fig_regret_surfaces`, :func:`fig_regret_surfaces_worst` and
-:func:`fig_regret_exposure` are the slot-9 candidates (see TODO.md). Every
+:func:`fig_regret_exposure` are the slot-9 candidates (see papers/scenario_design/TODO.md). Every
 field uses the same orientation, blue = the good outcome, red = the bad one,
 neutral at the drawn P = 0.5 contour, under the raw E_test SOW labels (white
 circles = good, dark X = bad).

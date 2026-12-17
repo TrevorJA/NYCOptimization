@@ -24,14 +24,16 @@ from config import FFMP_VR_N_SWEEP
 
 #: Human-readable name for each formulation.
 ARCH_LABELS: dict[str, str] = {
-    "ffmp":   "Parameterized FFMP",
+    "ffmp_async": "Asynchronous curtailment",
+    "ffmp_sync":  "Synchronous curtailment",
 }
 for _n in FFMP_VR_N_SWEEP:
     ARCH_LABELS[f"ffmp_{_n}"] = f"FFMP (N={_n} zones)"
 
 #: Distinct color per formulation for overlaid Pareto front comparisons.
 ARCH_COLORS: dict[str, str] = {
-    "ffmp":   "steelblue",
+    "ffmp_async": "steelblue",
+    "ffmp_sync":  "#E69F00",
 }
 # N-zone variants get a sequential viridis-family ramp so higher N reads
 # "deeper" complexity at a glance.

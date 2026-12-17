@@ -10,7 +10,7 @@
 # E_test is never touched.
 #
 # Submit:
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
 #          workflow/supplemental/checks/etest_subset_reeval_check.sh
 #
 #SBATCH --job-name=etest_subset_check
@@ -69,11 +69,11 @@ export NYCOPT_CHUNK_POLICIES=baseline
 
 echo "[subset-check] (a) FULL mini pool, serial (seed 93)"
 NYCOPT_REEVAL_ENSEMBLE_PRESET="${POOL}" \
-    python3 -u -m scripts.main.simulate_test_chunks --formulation ffmp --seed 93
+    python3 -u -m scripts.main.simulate_test_chunks --formulation ffmp_async --seed 93
 
 echo "[subset-check] (b) first1ch SUBSET, serial (seed 94)"
 NYCOPT_REEVAL_ENSEMBLE_PRESET="${SUB}" \
-    python3 -u -m scripts.main.simulate_test_chunks --formulation ffmp --seed 94
+    python3 -u -m scripts.main.simulate_test_chunks --formulation ffmp_async --seed 94
 
 echo "[subset-check] comparing subset rows vs full rows @ SOW 0"
 POOL="${POOL}" SUB="${SUB}" python3 - <<'PY'
@@ -91,7 +91,7 @@ from src.ensembles import get_ensemble_spec
 from src.reeval_core import reeval_output_dir
 
 pool, sub = os.environ["POOL"], os.environ["SUB"]
-scen, slug = active_scenario_name(), derive_slug("ffmp")
+scen, slug = active_scenario_name(), derive_slug("ffmp_async")
 # A baseline-policy run lands in the tag's baseline/ leaf (src.chunk_reeval).
 d_full = reeval_output_dir(scen, slug, get_ensemble_spec(pool), 93) / "baseline"
 d_sub = reeval_output_dir(scen, slug, get_ensemble_spec(sub), 94) / "baseline"

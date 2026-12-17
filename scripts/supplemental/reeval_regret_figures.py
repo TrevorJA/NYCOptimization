@@ -55,7 +55,7 @@ from src.plotting.regret_summary import plot_regret_decomposition  # noqa: E402
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--design", default="historic")
-    p.add_argument("--slug", default="ffmp_obj8")
+    p.add_argument("--slug", default="ffmp_async_obj8")
     p.add_argument("--tag", default="etest_kn_50yr_n12500")
     p.add_argument("--demand", choices=tuple(DEMAND_TITLES),
                    default="constant_max",

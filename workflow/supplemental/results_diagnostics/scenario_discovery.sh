@@ -14,7 +14,7 @@
 # Env inputs (no positional args, no value flags):
 #   NYCOPT_ENV_FILE                required — pins objectives/MOEA config (the slug)
 #   NYCOPT_REEVAL_ENSEMBLE_PRESET  required — E_test, the SAME preset step 10 used
-#   FORMULATION                    identifier, default ffmp
+#   FORMULATION                    identifier, default: the env file's
 #   SEED                           optional, selects a per-seed re-eval subdir
 #   DRAW                           optional, default 0 — which draw's search ensembles
 #   DESIGNS                        optional, comma-separated design ids
@@ -23,7 +23,7 @@
 # env-overridable via NYCOPT_SD_*.
 #
 # Submit (from repo root):
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_hazard_filling_stationary_production.env,NYCOPT_REEVAL_ENSEMBLE_PRESET=etest_kn_50yr_n12500 \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_hazard_filling_stationary_production.env,NYCOPT_REEVAL_ENSEMBLE_PRESET=etest_kn_50yr_n12500 \
 #          workflow/supplemental/results_diagnostics/scenario_discovery.sh
 #
 # Output: outputs/comparison/{slug}/{tag}/scenario_discovery/ tables + the
@@ -43,9 +43,9 @@ set -euo pipefail
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/workflow/_common.sh"
 nycopt_setup_env
 nycopt_source_env_file required
+nycopt_resolve_formulation
 
 : "${NYCOPT_REEVAL_ENSEMBLE_PRESET:?set E_test explicitly — the SAME preset step 10 re-evaluated on}"
-FORMULATION="${FORMULATION:-ffmp}"
 SEED="${SEED:-}"
 # Ensemble-draw identifier (same contract as steps 07/10).
 export NYCOPT_ENSEMBLE_DRAW="${DRAW:-${NYCOPT_ENSEMBLE_DRAW:-0}}"

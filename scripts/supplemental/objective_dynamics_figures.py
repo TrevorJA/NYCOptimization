@@ -48,6 +48,10 @@ from src.formulations import (  # noqa: E402
     get_constraint_names,
     get_var_names,
 )
+from src.formulations.ffmp import (  # noqa: E402
+    FFMP_TOTAL_REDUCTIONS,
+    async_curtailment_values,
+)
 from src.objectives import build_objective_set  # noqa: E402
 from src.plotting.policy_rules import plot_policy_rules  # noqa: E402
 from src.plotting.style import apply_style  # noqa: E402
@@ -59,13 +63,13 @@ import objective_dynamics as od  # noqa: E402  (sibling module)
 
 FIGURES_DIR = scfg.OBJDYN_FIGURES_DIR
 CACHE_DIR = scfg.OBJDYN_OUTPUT_ROOT
-FORMULATION = "ffmp"
+FORMULATION = "ffmp_async"
 STRICT = os.environ.get("NYCOPT_OBJDYN_NOSTRICT", "").strip() not in ("1", "true", "True")
 
 # Storage-conservative contrast levers (baseline reproduces the FFMP exactly):
 #   * release less toward the Montague/Trenton flow targets, and
 #   * enter conservation zones at higher storage (raise the boundary curves).
-_CONTRAST_TARGET_REDUCTION = 0.05  # added to every *_flow_target_reduction_* stage increment
+_CONTRAST_TARGET_REDUCTION = 0.05  # added flow-target reduction on entry to each stage
 _CONTRAST_ZONE_VSHIFT = 0.03       # zone_vshift_* additive offset, frac of capacity (baseline 0.0)
 
 
@@ -87,8 +91,13 @@ def build_contrast_dv(formulation: str = FORMULATION) -> np.ndarray:
     names = get_var_names(formulation)
     lower, upper = get_bounds(formulation)
     dv = get_baseline_values(formulation).astype(float).copy()
+    montague = async_curtailment_values("montague", [
+        total + k * _CONTRAST_TARGET_REDUCTION
+        for k, total in enumerate(FFMP_TOTAL_REDUCTIONS["montague"], start=1)])
     for i, name in enumerate(names):
-        if "_flow_target_reduction_" in name:
+        if name in montague:
+            dv[i] = montague[name]
+        elif "_flow_target_reduction_" in name:
             dv[i] += _CONTRAST_TARGET_REDUCTION
         elif name.startswith("zone_vshift_"):
             dv[i] = _CONTRAST_ZONE_VSHIFT
@@ -102,7 +111,7 @@ def _baseline_is_current(hdf5: Path) -> bool:
     ``config.ACTIVE_OBJECTIVES``; a mismatch means the on-disk baseline predates
     the current objective set / DV design and must be regenerated.
     """
-    csv = hdf5.with_name(f"{FORMULATION}_baseline_objectives.csv")
+    csv = hdf5.with_name("ffmp_baseline_objectives.csv")
     if not (hdf5.exists() and csv.exists()):
         return False
     header = csv.read_text(encoding="utf-8").splitlines()[0].strip()
@@ -121,7 +130,7 @@ def _get_or_simulate(dv: np.ndarray, cache_path: Path, tag: str) -> dict:
 
 def _load_baseline_data(baseline_dv: np.ndarray) -> dict:
     """Baseline data: prefer the current artifact-of-record HDF5, else simulate."""
-    official = config.OUTPUT_BASELINE_DIR / f"{FORMULATION}_baseline.hdf5"
+    official = config.BASELINE_HDF5
     if _baseline_is_current(official):
         print(f"[baseline] reusing current artifact-of-record: {official}")
         return load_simulation_results(official, results_sets=config.RESULTS_SETS)

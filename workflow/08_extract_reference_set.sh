@@ -13,7 +13,7 @@
 # two steps run in either order after `--seed 1`.
 #
 # Env inputs: NYCOPT_ENV_FILE (required); DRAW=k (default 0) as in step 07;
-# FORMULATION (default ffmp).
+# FORMULATION (default: the env file's).
 #
 # Submit (from repo root):
 #   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/<design>_production.env \
@@ -39,11 +39,11 @@ set -euo pipefail
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}/workflow/_common.sh"
 nycopt_setup_env
 nycopt_source_env_file required
+nycopt_resolve_formulation
 export NYCOPT_ENSEMBLE_DRAW="${DRAW:-${NYCOPT_ENSEMBLE_DRAW:-0}}"
 nycopt_pin_threads
 
 [[ $# -gt 0 ]] || { echo "ERROR: pass --seed N or --merge [--install] after the script path" >&2; exit 2; }
-FORMULATION="${FORMULATION:-ffmp}"
 
 echo "=== Extract reference set: formulation=${FORMULATION} draw=${NYCOPT_ENSEMBLE_DRAW} args: $* ==="
 python3 -u scripts/main/extract_runtime_archive.py --formulation "${FORMULATION}" "$@"

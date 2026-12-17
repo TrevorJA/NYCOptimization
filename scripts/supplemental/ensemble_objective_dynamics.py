@@ -78,7 +78,7 @@ from src.plotting.style import ARCH_COLORS  # noqa: E402
 # steel-blue, contrast dashed orange; CVD-safe and linestyle-redundant).
 # ---------------------------------------------------------------------------
 
-BASELINE_COLOR = ARCH_COLORS["ffmp"]      # "steelblue"
+BASELINE_COLOR = ARCH_COLORS["ffmp_async"]      # "steelblue"
 CONTRAST_COLOR = "#e0801a"                # muted orange
 THRESHOLD_COLOR = "0.35"
 BAND_ALPHA = 0.18                         # inter-quartile climatology band

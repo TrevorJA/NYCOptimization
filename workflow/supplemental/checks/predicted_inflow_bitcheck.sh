@@ -10,7 +10,7 @@
 # nonzero. The staged chunk is never opened for writing.
 #
 # Submit:
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
 #          workflow/supplemental/checks/predicted_inflow_bitcheck.sh
 #
 #SBATCH --job-name=pf_bitcheck

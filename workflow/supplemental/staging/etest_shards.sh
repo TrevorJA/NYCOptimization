@@ -8,7 +8,7 @@
 # dividing 25 works; the default 25 shards is one chunk each).
 #
 # Submit (defaults: kn variant, 25 shards), then chain staging/etest_merge.sh:
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env,NYCOPT_ETEST_VARIANT=kn \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env,NYCOPT_ETEST_VARIANT=kn \
 #          workflow/supplemental/staging/etest_shards.sh
 #
 #SBATCH --job-name=etest_shard

@@ -171,7 +171,7 @@ def main() -> None:
     """CLI. Identifiers only -- no value flags (repo rule)."""
     p = argparse.ArgumentParser(
         description="Measure the subset-criteria re-anchoring audit table.")
-    p.add_argument("--formulation", default="ffmp")
+    p.add_argument("--formulation", default="ffmp_async")
     p.add_argument("--reeval-tag", default=None,
                    help="Re-eval ensemble preset id (default: configured E_test).")
     args = p.parse_args()

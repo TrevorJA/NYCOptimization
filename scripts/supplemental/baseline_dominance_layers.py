@@ -26,9 +26,9 @@ Outputs (``outputs/supplemental/baseline_dominance_layers/{scenario}/{slug}/``):
     baseline_dominators.set   (every distinct dominating row, if any)
 
 Usage (from repo root, through the wrapper):
-    sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+    sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
         workflow/supplemental/results_diagnostics/baseline_dominance_layers.sh \
-        --scenario historic --slug ffmp_obj8 --seed 1
+        --scenario historic --slug ffmp_async_obj8 --seed 1
 """
 from __future__ import annotations
 
@@ -69,9 +69,9 @@ def _dedupe(rows: np.ndarray, n_vars: int) -> np.ndarray:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scenario", default="historic")
-    ap.add_argument("--slug", default="ffmp_obj8")
+    ap.add_argument("--slug", default="ffmp_async_obj8")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--formulation", default="ffmp")
+    ap.add_argument("--formulation", default="ffmp_async")
     args = ap.parse_args()
 
     n_vars = get_n_vars(args.formulation)
@@ -91,7 +91,7 @@ def main() -> int:
     if not island_files:
         raise FileNotFoundError(f"no island runtime files for {tag}")
 
-    base_csv = config.baseline_objectives_csv(args.formulation, args.scenario)
+    base_csv = config.baseline_objectives_csv(args.scenario)
     base_df = pd.read_csv(base_csv)
     if list(base_df.columns) != list(names):
         raise ValueError(f"{base_csv}: columns {list(base_df.columns)} "

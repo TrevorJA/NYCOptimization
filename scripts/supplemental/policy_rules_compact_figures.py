@@ -77,8 +77,8 @@ def select_policies(set_file: Path, formulation: str, explore_dir: Path,
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--scenario", default="historic")
-    ap.add_argument("--slug", default="ffmp_obj8")
-    ap.add_argument("--formulation", default="ffmp")
+    ap.add_argument("--slug", default="ffmp_async_obj8")
+    ap.add_argument("--formulation", default="ffmp_async")
     ap.add_argument("--set-file", default=None,
                     help="default outputs/{scenario}/{slug}/sets/{slug}_merged.set")
     ap.add_argument("--out-dir", default=None,

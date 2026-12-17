@@ -31,6 +31,8 @@ env file — a run's identity must be stated at submission.
 `FORMULATION`, `SEED`, `DRAW`, `RUN_SLUG`, `NTASKS_MPI` (and the per-step knobs
 `DEBUG_SIM`, `MAX_SOLUTIONS`, `DESIGNS`) are job identifiers, not `NYCOPT_*`
 knobs — they are passed via `--export` and never set by env files.
+`FORMULATION` defaults to the env file's `NYCOPT_FORMULATIONS` entry when that names
+exactly one, and a value the file does not list aborts the step.
 `NYCOPT_REEVAL_ENSEMBLE_PRESET` is likewise passed on every re-evaluation
 submission and never pinned here, so the common E_test is a recorded choice.
 
@@ -46,20 +48,22 @@ and the root README gives the full sequence.
 MM-Borg run identities (consumed by steps 06, 07, 08, 10, 11 and the
 supplemental re-evaluation and scenario-discovery wrappers), by family:
 
-- **Production campaign** — `ffmp_obj8_historic_production.env`,
-  `ffmp_obj8_monte_carlo_production.env`,
-  `ffmp_obj8_hazard_filling_stationary_production.env`: the three campaign
+- **Production campaign** — `ffmp_async_obj8_historic_production.env`,
+  `ffmp_async_obj8_monte_carlo_production.env`,
+  `ffmp_async_obj8_hazard_filling_stationary_production.env`: the three campaign
   designs under the `production` MOEA config (1,533 ranks on 12 nodes; N = 300
   for the matched designs; seed 1 at 750k NFE and seed 2 at 500k, every seed
   reported at equal NFE from the 125,000-per-island runtime snapshot). The
   matched files set `NYCOPT_SEARCH_REALIZATION_BATCH=150`; otherwise identical
   except for `NYCOPT_SCENARIO_DESIGN` and header comments
-  (`docs/notes/methods/campaign_design.md`). The historic file is also the
+  (`docs/notes/methods/campaign_design.md`).
+  `ffmp_sync_obj8_historic_production.env` is the synchronous-curtailment search
+  of the FFMP re-optimization paper. The asynchronous historic file is also the
   identity the non-MOEA steps (E_test staging, baselines, checks) take.
-- **Hopper historic search** — `ffmp_obj8_historic_hopper_2x96.env`: the
+- **Hopper historic search** — `ffmp_async_obj8_historic_hopper_2x96.env`: the
   historic production identity under the Hopper-sized `hopper_2x96` MOEA config
   (189 ranks on two 96-core nodes; outputs under
-  `outputs/historic/ffmp_obj8_hopper_2x96/`). Its header gives the sbatch line.
+  `outputs/historic/ffmp_async_obj8_hopper_2x96/`). Its header gives the sbatch line.
 - **Variable resolution** — `ffmp_vr_obj8.env` (N ∈ {8, 10, 12}); submit once
   per `FORMULATION=ffmp_N`. A conditional SI extension on leftover allocation,
   not part of the manuscript campaign.
@@ -74,9 +78,6 @@ supplemental re-evaluation and scenario-discovery wrappers), by family:
   `transfer_evaluation.env` (the transfer-evaluation matrix; its N = 100
   targets are archived); `anvil_scaling_borg.env`, `anvil_scaling_packing.env`,
   `ensemble_cost.env` (`supplemental/benchmarks/`).
-- **Retired** (`retired/`, referenced by nothing, kept for the record):
-  `ffmp_obj8_historic.env` (`mm_full`, the pre-campaign historic identity), the
-  three `*_moderate.env` (`mm_moderate` dev identities) and `smoke_hazfill.env`.
 
 The salinity LSTM is not used (it does not perform well under extreme
 droughts); the machinery is dormant. To re-enable it for an experiment, set
@@ -104,8 +105,8 @@ The scenario design is NOT in the slug — it is the parent directory:
 `outputs/{scenario}/{moea_slug}/`. The MOEA config name is appended unless it
 is the `production` default. Examples:
 
-- `ffmp_obj8_monte_carlo_production.env` → `outputs/monte_carlo/ffmp_obj8/`
-- `retired/ffmp_obj8_historic_moderate.env` (`mm_moderate`) → `outputs/historic/ffmp_obj8_mm_moderate/`
+- `ffmp_async_obj8_monte_carlo_production.env` → `outputs/monte_carlo/ffmp_async_obj8/`
+- `ffmp_async_obj8_historic_hopper_2x96.env` (`hopper_2x96`) → `outputs/historic/ffmp_async_obj8_hopper_2x96/`
 
 For ad-hoc tags, set `RUN_SLUG_TAG=mytag`; the slug becomes
 `<auto-derived>_mytag`.

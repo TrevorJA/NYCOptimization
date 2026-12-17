@@ -1,7 +1,7 @@
 """ensemble_size_hazard.py - Layer A of the ensemble-size diagnostics + the library plan.
 
 Selection-level (no simulation) half of
-``docs/notes/methods/ensemble_size_diagnostics.md``: hazard-space
+``docs/notes/methods/scenario_design/ensemble_size_diagnostics.md``: hazard-space
 representativeness versus the ensemble size N for both matched designs, read
 off the staged candidate-pool hazard images, followed by the two fixed inputs
 the Layer-B library build needs — the rule-selected policy set and the
@@ -444,7 +444,7 @@ def select_policy_set() -> tuple[pd.DataFrame, dict]:
         rows.append(rec)
     table = pd.DataFrame(rows)
     provenance = {
-        "rule": "docs/notes/methods/ensemble_size_diagnostics.md §4.1",
+        "rule": "docs/notes/methods/scenario_design/ensemble_size_diagnostics.md §4.1",
         "set_files": {k: str(v) for k, v in scfg.ESD_POLICY_SET_FILES.items()},
         "union_size": int(len(dv)),
         "reeval_tag": scfg.ESD_POLICY_REEVAL_TAG,

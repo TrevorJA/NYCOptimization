@@ -51,7 +51,7 @@ from src.simulation import (
 RESERVOIRS = ["cannonsville", "pepacton", "neversink"]
 
 
-def _dv(formulation="ffmp", **overrides):
+def _dv(formulation="ffmp_async", **overrides):
     names = get_var_names(formulation)
     dv = get_baseline_values(formulation).copy()
     for name, value in overrides.items():
@@ -75,8 +75,8 @@ def test_registry():
     ]
     assert CONSTRAINT_NAMES == DV_CONSTRAINT_NAMES + POST_SIM_CONSTRAINT_NAMES
     # make_constraint_function is DV-space ONLY: one value, no simulation.
-    fn = make_constraint_function("ffmp")
-    cons = fn(list(get_baseline_values("ffmp")))
+    fn = make_constraint_function("ffmp_async")
+    cons = fn(list(get_baseline_values("ffmp_async")))
     assert isinstance(cons, list) and len(cons) == len(DV_CONSTRAINT_NAMES) == 1
     assert all(isinstance(c, float) for c in cons)
 
@@ -85,7 +85,7 @@ def test_registry():
 # Baseline feasibility (exact zeros — Borg treats any nonzero as infeasible)
 ###############################################################################
 
-@pytest.mark.parametrize("formulation", ["ffmp", "ffmp_10"])
+@pytest.mark.parametrize("formulation", ["ffmp_async", "ffmp_sync", "ffmp_10"])
 def test_baseline_is_exactly_feasible(formulation):
     cons = compute_constraint_violations(
         get_baseline_values(formulation), formulation
@@ -98,7 +98,7 @@ def test_zone_crossings_are_not_constrained():
     cons = compute_constraint_violations(
         _dv(zone_vshift_level1c_lower=0.05,
             zone_vshift_level1b_lower=-0.10, zone_tshift_level1c=30.0),
-        "ffmp",
+        "ffmp_async",
     )
     assert cons == [0.0]
 
@@ -107,7 +107,7 @@ def test_zone_crossings_are_not_constrained():
 # Structural delivery monotonicity (no constraint, no clamp — by construction)
 ###############################################################################
 
-@pytest.mark.parametrize("formulation", ["ffmp", "ffmp_10"])
+@pytest.mark.parametrize("formulation", ["ffmp_async", "ffmp_sync", "ffmp_10"])
 def test_delivery_factors_structurally_monotone(formulation):
     # Non-negative allocation-reduction DVs decode to non-increasing
     # delivery-factor arrays for EVERY in-bounds vector — monotonicity needs
@@ -130,14 +130,13 @@ def test_delivery_factors_structurally_monotone(formulation):
 
 def test_delivery_extreme_reductions_stay_in_envelope():
     # Max reductions bottom out exactly at the audited depth envelope.
-    dv = _dv(nyc_allocation_reduction_L3=0.20, nyc_allocation_reduction_L4=0.20,
-             nyc_allocation_reduction_L5=0.10,
+    dv = _dv(nyc_total_reduction=0.50,
              nj_allocation_reduction_L4=0.20, nj_allocation_reduction_L5=0.15)
-    cfg = dvs_to_config(dv, "ffmp")
+    cfg = dvs_to_config(dv, "ffmp_async")
     assert float(cfg.constants["level5_factor_delivery_nyc"]) == pytest.approx(0.50)
     assert float(cfg.constants["level5_factor_delivery_nj"]) == pytest.approx(0.65)
     # And the flood/reliability machinery still sees a feasible vector.
-    assert compute_constraint_violations(dv, "ffmp") == [0.0]
+    assert compute_constraint_violations(dv, "ffmp_async") == [0.0]
 
 
 ###############################################################################
@@ -150,7 +149,7 @@ def test_flood_violation_value():
     cons = compute_constraint_violations(
         _dv(flood_release_scale_l1a_cannonsville=0.5,
             flood_release_scale_l1b_cannonsville=2.0),
-        "ffmp",
+        "ffmp_async",
     )
     cfg = _get_cached_defaults()
     date_cols = _flood_date_cols(cfg)
@@ -171,7 +170,7 @@ def test_flood_equal_multipliers_feasible():
     cons = compute_constraint_violations(
         _dv(flood_release_scale_l1a_pepacton=1.2,
             flood_release_scale_l1b_pepacton=1.2),
-        "ffmp",
+        "ffmp_async",
     )
     assert cons[0] == 0.0
 
@@ -185,7 +184,7 @@ def test_tiny_violation_floors_to_exact_zero():
     # must floor to exact 0.0 rather than leak into the feasibility signal.
     dv = _dv(flood_release_scale_l1a_pepacton=1.2,
              flood_release_scale_l1b_pepacton=1.2 + 1e-13)
-    cons = compute_constraint_violations(dv, "ffmp")
+    cons = compute_constraint_violations(dv, "ffmp_async")
     assert cons[0] == 0.0
 
 
@@ -193,7 +192,7 @@ def test_tiny_violation_floors_to_exact_zero():
 # Clamp equivalence: c > 0 iff the flood apply-time clamp fires
 ###############################################################################
 
-@pytest.mark.parametrize("formulation", ["ffmp"])
+@pytest.mark.parametrize("formulation", ["ffmp_async"])
 def test_clamp_equivalence_on_random_vectors(formulation):
     names = get_var_names(formulation)
     lower, upper = get_bounds(formulation)

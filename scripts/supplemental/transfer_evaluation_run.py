@@ -54,7 +54,6 @@ scfg.configure_tev_env()
 import config  # noqa: E402
 from src import transfer_eval as tev  # noqa: E402
 from src import transfer_stats as tstats  # noqa: E402
-from src.diagnostics import problem_name_for  # noqa: E402
 from src.formulations import get_n_objs, get_n_vars, get_obj_directions  # noqa: E402
 from src.sensitivity_common import (  # noqa: E402
     epsilon_nondominated, get_mpi_context,
@@ -590,7 +589,7 @@ def _baseline_natural(target_design: str, names: list) -> np.ndarray:
     ``.set`` columns are Borg-oriented; the conversion happens at the call
     site, never here.
     """
-    path = config.baseline_objectives_csv(scfg.TEV_FORMULATION, target_design)
+    path = config.baseline_objectives_csv(target_design)
     if not Path(path).exists():
         raise FileNotFoundError(
             f"[tev] no scenario-matched baseline for '{target_design}': {path}\n"
@@ -633,7 +632,7 @@ def stage_analyze() -> None:
     names = [o.name for o in obj_set]
     eps = np.array([o.epsilon for o in obj_set], dtype=float)
     dirs = np.array(get_obj_directions(), dtype=float)
-    problem = problem_name_for(scfg.TEV_SLUG)
+    problem = f"drb_{scfg.TEV_FORMULATION}"
     n_vars, n_objs = get_n_vars(scfg.TEV_FORMULATION), get_n_objs()
     sources = sorted(scfg.TEV_SET_FILES)
 

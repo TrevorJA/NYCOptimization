@@ -190,7 +190,7 @@ def discover_runs(formulation: str, reeval_tag: str, seed: Optional[int] = None,
     incrementally as the campaign lands.
 
     Args:
-        formulation: Formulation identifier (e.g. ``"ffmp"``, ``"ffmp_8"``).
+        formulation: Formulation identifier (e.g. ``"ffmp_async"``, ``"ffmp_8"``).
         reeval_tag: The common held-out ensemble's tag (``reeval_core.reeval_tag``).
         seed: Restrict to one MOEA seed; None keeps all.
         outputs_root: Root of the output tree. Defaults to ``config.OUTPUTS_DIR``.
@@ -239,7 +239,7 @@ def common_slug(runs: Iterable[ReevalRun], formulation: str,
 
     Args:
         runs: The discovered re-eval runs.
-        formulation: Formulation identifier (e.g. ``"ffmp"``).
+        formulation: Formulation identifier (e.g. ``"ffmp_async"``).
         reeval_tag: The common held-out ensemble tag.
     """
     bases = {_DRAW_RE.sub("", r.slug) for r in runs}
@@ -1560,7 +1560,7 @@ def fig_performance_distributions(perf: pd.DataFrame, thresholds: dict,
 # Orchestration
 ###############################################################################
 
-def run_comparison(formulation: str = "ffmp", reeval_tag: Optional[str] = None,
+def run_comparison(formulation: str = "ffmp_async", reeval_tag: Optional[str] = None,
                    seed: Optional[int] = None,
                    outputs_root: Optional[Path] = None,
                    table_dir: Optional[Path] = None,
@@ -1798,7 +1798,7 @@ def _report(runs, sweep, agreement, flags, attain, regret_sweep,
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--formulation", default="ffmp",
+    parser.add_argument("--formulation", default="ffmp_async",
                         help="Formulation identifier (e.g. ffmp, ffmp_8).")
     parser.add_argument("--reeval-tag", default=None,
                         help="E_test tag. Default: the tag of config.REEVAL_ENSEMBLE_SPEC "

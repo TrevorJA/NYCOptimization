@@ -18,7 +18,7 @@
 # the nominal table when they stage each chunk's scaled demand series. Seconds.
 #
 # Submit (from repo root):
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env,NYCOPT_ETEST_VARIANT=kn \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env,NYCOPT_ETEST_VARIANT=kn \
 #          workflow/supplemental/staging/etest_demand_utilization.sh
 #
 #SBATCH --job-name=etest_demand_u

@@ -9,7 +9,7 @@
 #
 # Submit after the shard array (chain with --dependency=afterok:<array_jobid>):
 #   sbatch --dependency=afterok:<jobid> \
-#          --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env,NYCOPT_ETEST_VARIANT=kn \
+#          --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env,NYCOPT_ETEST_VARIANT=kn \
 #          workflow/supplemental/staging/etest_merge.sh
 #
 #SBATCH --job-name=etest_merge

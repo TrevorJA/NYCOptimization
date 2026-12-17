@@ -1,6 +1,6 @@
 # A Taxonomy of Scenario Design Approaches for Optimization Under Uncertainty
 
-*Citations already in the RQ2 review are author-year only (see the hub note `scenario_design.md` and its topic notes). Citations new to this document are listed in full at the end. Per-study quantities live in `scenario_design_tables.md`. Terminology follows `docs/notes/terminology.md`.*
+*Citations already in the RQ2 review are author-year only (see the hub note `scenario_design.md` and its topic notes). Citations new to this document are listed in full at the end. Per-study quantities live in `scenario_design_tables.md`. Terminology follows `docs/notes/code_glossary.md`.*
 
 ---
 

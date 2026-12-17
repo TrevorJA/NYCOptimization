@@ -6,14 +6,16 @@
 # geometry and wall request are recorded here rather than retyped at the prompt.
 #
 # Usage (from the repo root):
-#   bash workflow/submit_production_search.sh <design> <seed> [--dry-run] [sbatch args...]
+#   bash workflow/submit_production_search.sh <design> <seed> [--formulation NAME] [--dry-run] [sbatch args...]
 #
 #   <design>  historic | monte_carlo | hazard_filling_stationary
 #             (aliases: hist, mc, hf)
-#   <seed>    1 | 2  (the --array index = Borg seed; one seed per job because
+#   <seed>    1 | 2, and 3-5 for historic  (the --array index = Borg seed; one seed per job because
 #             the per-island NFE and therefore the wall depend on the seed:
-#             seed 1 runs 750k total NFE, seed 2 500k; MOEAConfig.production;
-#             historic seed 2 runs 1.25M via its env file)
+#             seed 1 runs 750k total NFE and seed 2 500k, MOEAConfig.production;
+#             every historic seed runs 750k via its env file)
+#   --formulation ffmp_async (default) | ffmp_sync (historic only); selects the
+#             env file {formulation}_obj8_{design}_production.env
 #   --dry-run print the sbatch line without submitting
 #   any further arguments are appended to sbatch verbatim
 #             (e.g. --dependency=afterok:<jobid>, --time=HH:MM:SS to override)
@@ -22,6 +24,7 @@
 #   bash workflow/submit_production_search.sh historic 1
 #   bash workflow/submit_production_search.sh historic 2 --dependency=afterok:21951234
 #   bash workflow/submit_production_search.sh monte_carlo 1 --dry-run
+#   bash workflow/submit_production_search.sh historic 1 --formulation ffmp_sync
 #
 # Geometry: `production` = 1 controller + 4 islands x (382 workers + 1 master)
 # = 1,533 ranks, which needs --nodes=12 --ntasks-per-node=128 on `wholenode`
@@ -30,12 +33,11 @@
 # aborts the job if this container no longer fits it, so the numbers below
 # are a documented request, not a second source of truth.
 #
-# Wall requests (campaign_design.md §2 / §6; ANVIL_NOTES.md measured costs):
+# Wall requests (campaign_design.md §2 / §6; docs/hpc/ANVIL_NOTES.md measured costs):
 #   matched designs (N = 100 ensembles): 96 h seed 1, 72 h seed 2
 #     (21.3 h measured per 500k NFE on 8 nodes; the 96 h Anvil cap bounds seed 1)
-#   historic (single trace, NFE-bounded): 8 h seed 1 (750k), 12 h seed 2
-#     (1.25M, NYCOPT_MAX_EVALUATIONS_BY_SEED in the env file; 3.70 h and
-#     7.58 SU per 1,000 NFE measured for 750k on 2026-11-11)
+#   historic (single trace, NFE-bounded): 8 h per seed (750k,
+#     NYCOPT_MAX_EVALUATIONS_BY_SEED in the env file; 3.70 h and 7.58 SU per 1,000 NFE measured for 750k on 2026-11-11)
 # Override with a trailing --time=... (the last --time sbatch sees wins).
 #
 # The campaign searches draw 0 only (DRAW=0 for the ensemble designs; historic
@@ -48,7 +50,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 source workflow/cluster.sh
 
 usage() {
-    sed -n '2,38p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,41p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit "${1:-2}"
 }
 
@@ -56,13 +58,16 @@ usage() {
 DESIGN_ARG="$1"; SEED="$2"; shift 2
 
 DRY_RUN=false
+FORMULATION=ffmp_async
 EXTRA_ARGS=()
-for a in "$@"; do
-    case "$a" in
+while [[ $# -gt 0 ]]; do
+    case "$1" in
         --dry-run) DRY_RUN=true ;;
+        --formulation) FORMULATION="${2:?--formulation needs a name}"; shift ;;
         -h|--help) usage 0 ;;
-        *) EXTRA_ARGS+=("$a") ;;
+        *) EXTRA_ARGS+=("$1") ;;
     esac
+    shift
 done
 
 case "${DESIGN_ARG}" in
@@ -72,16 +77,21 @@ case "${DESIGN_ARG}" in
     *) echo "ERROR: unknown design '${DESIGN_ARG}'" >&2; usage 2 ;;
 esac
 
-case "${SEED}" in
-    1|2) ;;
-    *) echo "ERROR: seed must be 1 or 2 (got '${SEED}')" >&2; usage 2 ;;
+case "${DESIGN}:${SEED}" in
+    *:1|*:2|historic:[345]) ;;
+    *) echo "ERROR: seed must be 1 or 2, or 3-5 for historic (got '${SEED}')" >&2; usage 2 ;;
+esac
+
+case "${FORMULATION}:${DESIGN}" in
+    ffmp_async:*|ffmp_sync:historic) ;;
+    *) echo "ERROR: ${FORMULATION} is not searched on ${DESIGN}" >&2; usage 2 ;;
 esac
 
 # Per-design job-name tag and per-seed wall request; the env file is named
-# after the design.
-ENV_FILE="workflow/envs/ffmp_obj8_${DESIGN}_production.env"
+# after the formulation and the design.
+ENV_FILE="workflow/envs/${FORMULATION}_obj8_${DESIGN}_production.env"
 case "${DESIGN}" in
-    historic)                  TAG=hist; TIME=([1]=08:00:00 [2]=12:00:00) ;;
+    historic)                  TAG=hist; TIME=([1]=08:00:00 [2]=08:00:00 [3]=08:00:00 [4]=08:00:00 [5]=08:00:00) ;;
     monte_carlo)               TAG=mc;   TIME=([1]=96:00:00 [2]=72:00:00) ;;
     hazard_filling_stationary) TAG=hf;   TIME=([1]=96:00:00 [2]=72:00:00) ;;
 esac
@@ -92,7 +102,7 @@ if [[ "${NYCOPT_CLUSTER}" != "anvil" ]]; then
     {
         echo "ERROR: the \`production\` MOEA config (1,533 ranks on ${NODES} x ${NTASKS_PER_NODE}) is sized for Anvil;"
         echo "  this machine is '${NYCOPT_CLUSTER}'. Submit a search here with an env file whose MOEA config"
-        echo "  fits it (Hopper: workflow/envs/ffmp_obj8_historic_hopper_2x96.env; its header gives the sbatch line)."
+        echo "  fits it (Hopper: workflow/envs/ffmp_async_obj8_historic_hopper_2x96.env; its header gives the sbatch line)."
     } >&2
     exit 2
 fi
@@ -101,16 +111,16 @@ fi
 [[ -d logs ]] || mkdir -p logs   # the #SBATCH --output path in 07 requires it
 
 CMD=(sbatch
-    --job-name="prod_${TAG}"
+    --job-name="prod_${TAG}_${FORMULATION#ffmp_}"
     --nodes="${NODES}"
     --ntasks-per-node="${NTASKS_PER_NODE}"
     --time="${TIME[${SEED}]}"
     --array="${SEED}"
-    --export=ALL,NYCOPT_ENV_FILE="${ENV_FILE}",DRAW=0
+    --export=ALL,NYCOPT_ENV_FILE="${ENV_FILE}",FORMULATION="${FORMULATION}",DRAW=0
     ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
     workflow/07_run_mmborg.sh)
 
-echo "=== ${DESIGN} seed ${SEED}: ${NODES} x ${NTASKS_PER_NODE}, ${TIME[${SEED}]}, ${ENV_FILE} ==="
+echo "=== ${DESIGN} ${FORMULATION} seed ${SEED}: ${NODES} x ${NTASKS_PER_NODE}, ${TIME[${SEED}]}, ${ENV_FILE} ==="
 echo "+ ${CMD[*]}"
 if [[ "${DRY_RUN}" == "true" ]]; then
     echo "(dry-run: not submitted)"

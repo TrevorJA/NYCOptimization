@@ -6,7 +6,7 @@
 # before submission, never inside a job).
 # The smoke pool is the time-calibration point for projecting the P=10^6
 # generation cost against the documented ~3,000 SU bound
-# (docs/notes/methods/scenario_design_methods.md §6); its first rows are also
+# (docs/notes/methods/scenario_design/scenario_design_methods.md §6); its first rows are also
 # bit-identical to the large pool's prefix (global-index child streams), which
 # the analysis job verifies.
 #

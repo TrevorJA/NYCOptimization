@@ -230,10 +230,10 @@ def test_mmborg_set_writer_records_the_search_epsilons(tmp_path, monkeypatch):
         def getVariables(self): return self.v
         def getObjectives(self): return self.o
 
-    n_vars = len(mm.get_var_names("ffmp"))
+    n_vars = len(mm.get_var_names("ffmp_async"))
     n_objs = len(mm.get_obj_names())
-    out = tmp_path / "seed_01_ffmp_obj8.set"
-    mm._write_set_file([_Sol([0.5] * n_vars, [1.0] * n_objs)], out, "ffmp", 1)
+    out = tmp_path / "seed_01_ffmp_async_obj8.set"
+    mm._write_set_file([_Sol([0.5] * n_vars, [1.0] * n_objs)], out, "ffmp_async", 1)
     assert read_set_epsilons(out) == [float(e) for e in get_epsilons()]
     from src.load.reference_set import load_set_file
     assert load_set_file(out).shape == (1, n_vars + n_objs)
@@ -268,9 +268,9 @@ def test_check_series_against_set_uses_the_sets_own_epsilons(tmp_path):
 
 def test_step09_reference_set_is_never_the_campaign_reference_set():
     from src.diagnostics import COORDINATOR_ARTIFACT, diagnostics_reference_set_path
-    out = diagnostics_reference_set_path("ffmp_obj8", scenario="historic")
-    assert out.name == "ffmp_obj8_diagnostics_reference.set"
-    assert out.name != "ffmp_obj8_merged.set"
+    out = diagnostics_reference_set_path("ffmp_async_obj8", scenario="historic")
+    assert out.name == "ffmp_async_obj8_diagnostics_reference.set"
+    assert out.name != "ffmp_async_obj8_merged.set"
     assert COORDINATOR_ARTIFACT != "runtime"
 
 
@@ -283,12 +283,12 @@ def test_run_full_diagnostics_drives_series_reference_and_metrics(tmp_path, monk
     import src.diagnostics as diag
     from src.formulations import get_n_objs, get_n_vars
 
-    n_vars, n_objs = get_n_vars("ffmp"), get_n_objs()
+    n_vars, n_objs = get_n_vars("ffmp_async"), get_n_objs()
     eps = np.asarray(config.get_epsilons(), dtype=float)
     rng = np.random.default_rng(3)
     monkeypatch.setattr(config, "OUTPUTS_DIR", tmp_path)
     monkeypatch.setattr(diag, "active_scenario_name", lambda: "synthetic")
-    runtime_dir = tmp_path / "synthetic" / "ffmp_obj8" / "runtime"
+    runtime_dir = tmp_path / "synthetic" / "ffmp_async_obj8" / "runtime"
     runtime_dir.mkdir(parents=True)
     for seed in (1, 2):
         for island in range(2):
@@ -300,7 +300,7 @@ def test_run_full_diagnostics_drives_series_reference_and_metrics(tmp_path, monk
                                           rng.uniform(0, 4, n_objs) * eps * 5])
                     lines.append(" ".join(f"{v:.6e}" for v in row))
                 lines.append("#")
-            (runtime_dir / f"seed_{seed:02d}_ffmp_obj8_{island}.runtime").write_text(
+            (runtime_dir / f"seed_{seed:02d}_ffmp_async_obj8_{island}.runtime").write_text(
                 "\n".join(lines) + "\n")
 
     scored = []
@@ -314,18 +314,18 @@ def test_run_full_diagnostics_drives_series_reference_and_metrics(tmp_path, monk
         return out
 
     monkeypatch.setattr(diag, "compute_metrics", fake_metrics)
-    results = diag.run_full_diagnostics("ffmp_obj8")
+    results = diag.run_full_diagnostics("ffmp_async_obj8")
 
-    run_dir = tmp_path / "synthetic" / "ffmp_obj8"
+    run_dir = tmp_path / "synthetic" / "ffmp_async_obj8"
     assert sorted(results) == [1, 2]
     assert sorted(p.name for p in (run_dir / "runtime_coordinator").iterdir()) == [
-        "seed_01_ffmp_obj8.runtime", "seed_02_ffmp_obj8.runtime"]
-    assert nfe_markers((run_dir / "runtime_coordinator" / "seed_01_ffmp_obj8.runtime").read_text()) == [200, 400]
-    assert scored == [("seed_01_ffmp_obj8.runtime", "ffmp_obj8_diagnostics_reference.set"),
-                      ("seed_02_ffmp_obj8.runtime", "ffmp_obj8_diagnostics_reference.set")]
-    ref = parse_result_file((run_dir / "sets" / "ffmp_obj8_diagnostics_reference.set").read_text())
+        "seed_01_ffmp_async_obj8.runtime", "seed_02_ffmp_async_obj8.runtime"]
+    assert nfe_markers((run_dir / "runtime_coordinator" / "seed_01_ffmp_async_obj8.runtime").read_text()) == [200, 400]
+    assert scored == [("seed_01_ffmp_async_obj8.runtime", "ffmp_async_obj8_diagnostics_reference.set"),
+                      ("seed_02_ffmp_async_obj8.runtime", "ffmp_async_obj8_diagnostics_reference.set")]
+    ref = parse_result_file((run_dir / "sets" / "ffmp_async_obj8_diagnostics_reference.set").read_text())
     assert len(ref) == 1 and ref[0][1].shape[1] == n_vars + n_objs
-    assert not (run_dir / "sets" / "ffmp_obj8_merged.set").exists()
+    assert not (run_dir / "sets" / "ffmp_async_obj8_merged.set").exists()
 
 
 # ---------------------------------------------------------------------------
@@ -334,12 +334,12 @@ def test_run_full_diagnostics_drives_series_reference_and_metrics(tmp_path, monk
 
 def _moea_available() -> bool:
     cli = PROJECT_DIR / "MOEAFramework-5.0" / "cli"
-    jar = PROJECT_DIR / "MOEAFramework-5.0" / "lib" / "drb_ffmp.jar"
+    jar = PROJECT_DIR / "MOEAFramework-5.0" / "lib" / "drb_ffmp_async.jar"
     return shutil.which("java") is not None and cli.exists() and jar.exists()
 
 
 @pytest.mark.skipif(not _moea_available(),
-                    reason="needs java on PATH and the drb_ffmp MOEAFramework JAR")
+                    reason="needs java on PATH and the drb_ffmp_async MOEAFramework JAR")
 def test_metrics_evaluator_scores_the_python_written_series(tmp_path):
     """MetricsEvaluator reads the series and reference set this pipeline
     writes and returns one finite indicator row per snapshot; the final
@@ -351,7 +351,7 @@ def test_metrics_evaluator_scores_the_python_written_series(tmp_path):
     from src.plotting.hypervolume_convergence import _load_metrics_file
     from src.runtime_archive import write_set_file
 
-    n_vars, n_objs = get_n_vars("ffmp"), get_n_objs()
+    n_vars, n_objs = get_n_vars("ffmp_async"), get_n_objs()
     eps = np.asarray(get_epsilons(), dtype=float)
     rng = np.random.default_rng(7)
     grid = [100, 200, 300]
@@ -370,26 +370,26 @@ def test_metrics_evaluator_scores_the_python_written_series(tmp_path):
                 objs = rng.uniform(0, 4, n_objs) * eps * 5   # a few boxes per axis
                 lines.append(" ".join(f"{v:.6e}" for v in np.concatenate([dv, objs])))
             lines.append("#")
-        f = runtime_dir / f"seed_01_ffmp_obj8_{island}.runtime"
+        f = runtime_dir / f"seed_01_ffmp_async_obj8_{island}.runtime"
         f.write_text("\n".join(lines) + "\n")
         files.append(f)
 
     # The controller archive at shutdown is the merge of the final island
     # archives; write it in the .set layout the search driver uses.
     final = epsilon_merge(snapshot_at(files, 300), n_vars, eps)
-    set_file = tmp_path / "seed_01_ffmp_obj8.set"
+    set_file = tmp_path / "seed_01_ffmp_async_obj8.set"
     write_set_file(set_file, final, [f"v{i}" for i in range(n_vars)],
                    [f"o{i}" for i in range(n_objs)],
                    header_lines=["Epsilons: " + ",".join(repr(float(e)) for e in eps)])
 
     series = build_coordinator_series(
-        "ffmp_obj8", 1, runtime_dir=runtime_dir,
-        output_file=tmp_path / "seed_01_ffmp_obj8.runtime", set_file=set_file)
+        "ffmp_async_obj8", 1, runtime_dir=runtime_dir,
+        output_file=tmp_path / "seed_01_ffmp_async_obj8.runtime", set_file=set_file)
     assert nfe_markers(series.read_text()) == [300, 600, 900]
-    ref = merge_reference_set("ffmp_obj8", series_files=[series],
-                              output_file=tmp_path / "ffmp_obj8_diagnostics_reference.set")
-    metrics = compute_metrics(series, ref, "ffmp_obj8",
-                              output_file=tmp_path / "seed_01_ffmp_obj8.metrics")
+    ref = merge_reference_set("ffmp_async_obj8", series_files=[series],
+                              output_file=tmp_path / "ffmp_async_obj8_diagnostics_reference.set")
+    metrics = compute_metrics(series, ref, "ffmp_async_obj8",
+                              output_file=tmp_path / "seed_01_ffmp_async_obj8.metrics")
     df = _load_metrics_file(metrics)
     assert len(df) == len(grid)
     assert "Hypervolume" in df.columns

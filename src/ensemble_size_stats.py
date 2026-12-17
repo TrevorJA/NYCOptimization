@@ -5,7 +5,7 @@ library (``(n_policy, n_realization, n_objective, n_unit)``) or on objective
 vectors composed from it; nothing simulates. Used by
 ``scripts/supplemental/ensemble_size_figures.py`` and covered by
 ``tests/test_ensemble_size_diagnostics.py``. Design and pre-registered
-criteria: ``docs/notes/methods/ensemble_size_diagnostics.md`` §4.
+criteria: ``docs/notes/methods/scenario_design/ensemble_size_diagnostics.md`` §4.
 
 Conventions
 -----------

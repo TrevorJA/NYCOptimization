@@ -45,9 +45,16 @@ job writes a reproducibility manifest (config + env snapshots, git state) to
 | 09 | `09_run_diagnostics.sh` | `shared`, 8 cpu, 1 h (or `bash`) | optional | MOEAFramework runtime diagnostics on the per-seed coordinator archive (island runtime files merged snapshot by snapshot with the project's epsilon archive; six MOEAFramework indicators vs total NFE; diagnostics reference set `{slug}_diagnostics_reference.set`, never the campaign `{slug}_merged.set`); default target = the env file's active slug at `DRAW=k` (positional literal slugs override) |
 | 10 | `10_simulate_test_chunks.sh` | via `submit_reeval_chunks.sh`: `wholenode`, 128 ranks per node, batch 25 (baseline cube: `shared`, 25 ranks × 2 cpus, 3 h) | **required** (+ `NYCOPT_REEVAL_ENSEMBLE_PRESET`, `NYCOPT_CHUNK_POLICIES`) | Chunked, metrics-only E_test re-evaluation (MPI chunk-and-aggregate, resumable); the campaign path, with `NYCOPT_CHUNK_MERGE=off`; `NYCOPT_CHUNK_POLICIES=baseline` simulates the incumbent cube |
 | 11 | `11_merge_test_chunks.sh` | `shared`, 8 cpu, 128 G, 4 h | **required** (same identity as the 10 submission) | Merge the per-(solution, chunk, block) units into the re-eval cube + robustness scorecards |
-| 12 | `12_compare_designs.sh` | `shared`, 4 cpu, 1 h (or `bash`) | optional (+ `NYCOPT_REEVAL_ENSEMBLE_PRESET`) | Cross-design comparison of the re-evaluated Pareto sets (criterion sweep, scorecards, ranking stability) |
-| 13 | `13_main_figures.sh` | `shared`, 4 cpu, 2 h | optional | Render the manuscript-tier figures from `src/figures/registry.py` |
-| 14 | `14_results_figures.sh` | `shared`, 4 cpu, 30 min | optional | Render the SI-tier figures from the same registry |
+| 12 | `12_compare_designs.sh` | `shared`, 4 cpu, 1 h (or `bash`) | optional (+ `NYCOPT_REEVAL_ENSEMBLE_PRESET`) | Cross-design comparison of the re-evaluated Pareto sets (criterion sweep, scorecards, ranking stability); scenario-design paper only |
+| 13 | `13_main_figures.sh` | `shared`, 4 cpu, 2 h | optional (+ `NYCOPT_PAPER`, required) | Render one paper's main-text figures (`src/figures/{paper}.py`) into `papers/{paper}/figures/main/` |
+| 14 | `14_results_figures.sh` | `shared`, 4 cpu, 30 min | optional (+ `NYCOPT_PAPER`, required) | Render the same paper's SI figures into `papers/{paper}/figures/si/` |
+
+Steps `00`–`11` are shared by both papers (`papers/README.md`): they run per
+scenario design and know nothing about a paper. A paper enters only at the
+figure steps, through `NYCOPT_PAPER` (`ffmp_reoptimization` or
+`scenario_design`, `src/papers.py`; no default), which selects the figure
+sequence, the designs loaded, and the output folder. Step `12` serves the
+scenario-design paper only.
 
 Anvil notes: the allocation account is hardcoded in every script's header
 (`#SBATCH --account=ees260021`); override with `sbatch -A <alloc>` if needed.
@@ -119,7 +126,8 @@ DU hazard designs). `NYCOPT_ENSEMBLE_FORCE=1` overwrites an already-staged slug.
 Each optimization is one self-contained multi-day sbatch job — one submission
 per (env file × seed), no campaign wrapper. `DRAW=k` selects the staged
 ensemble draw (default 0) and the `--array` index is the Borg seed. The
-campaign searches draw 0 with S = 2 seeds per design, submitted one seed at a
+campaign searches draw 0 with S = 2 seeds per design (five per formulation for
+`historic`), submitted one seed at a
 time (seed 1 runs 750k NFE, seed 2 500k; `docs/notes/methods/campaign_design.md`
 §2). Every production search is submitted through `submit_production_search.sh`,
 which records the 12 × 128 geometry and the per-seed wall request (matched
@@ -133,6 +141,7 @@ bash workflow/submit_production_search.sh hazard_filling_stationary 1
 # Historic reference (NFE-bounded, single trace)
 bash workflow/submit_production_search.sh historic 1
 bash workflow/submit_production_search.sh historic 2 --dependency=afterok:<seed-1 jobid>
+bash workflow/submit_production_search.sh historic 1 --formulation ffmp_sync
 # --dry-run prints the sbatch line; trailing arguments pass through to sbatch
 # Variable-resolution FFMP (non-campaign SI extension, leftover allocation only):
 sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_vr_obj8.env,FORMULATION=ffmp_12 \
@@ -175,14 +184,14 @@ same env file runs on either machine.
 - **Searches** are sized by the MOEA config, so each cluster has its own:
   `production` (1,533 ranks) is Anvil's and `submit_production_search.sh`
   refuses to run elsewhere; `hopper_2x96` (189 ranks, env file
-  `envs/ffmp_obj8_historic_hopper_2x96.env`) is the Hopper-sized historic
+  `envs/ffmp_async_obj8_historic_hopper_2x96.env`) is the Hopper-sized historic
   search and writes under its own slug.
 - **A new cluster** is a new `clusters/<slurm cluster name>.sh` defining the
   same variables.
 
 A profile value already set in the environment wins (for example
 `NYCOPT_RANKS_PER_NODE=33`). Measured timings and node caveats:
-`ANVIL_NOTES.md`, `HOPPER_NOTES.md`.
+`docs/hpc/ANVIL_NOTES.md`, `docs/hpc/HOPPER_NOTES.md`.
 
 ## Geometry contract and scaling on Anvil
 
@@ -220,10 +229,11 @@ pilots can pass `sbatch --time=...`.
 
 ## Submission helpers (login node; they issue sbatch, they are not jobs)
 
-- `submit_production_search.sh <design> <seed> [--dry-run] [sbatch args]` — the
+- `submit_production_search.sh <design> <seed> [--formulation NAME] [--dry-run] [sbatch args]` — the
   one submission path for a campaign search (step 07, `production` config);
   design ∈ {historic, monte_carlo, hazard_filling_stationary} (hist/mc/hf),
-  seed ∈ {1, 2}. Holds the 12 × 128 geometry and per-seed wall request so no
+  seed ∈ {1, 2}, and 3 to 5 for historic; formulation `ffmp_async` (default) or
+  `ffmp_sync` (historic only). Holds the 12 × 128 geometry and per-seed wall request so no
   production job is ever typed at the prompt.
 - `submit_search_staging.sh <design> [--dry-run] [sbatch args]` — steps 02→04
   (`monte_carlo`) or 03→04 from the built pool (`hazard_filling_stationary`),

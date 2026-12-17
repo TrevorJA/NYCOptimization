@@ -3,7 +3,8 @@ src/formulations/__init__.py - Formulation registry for NYCOptimization.
 
 This module is the single source of truth for problem formulations: decision
 variable specifications, bounds, names, and the objective function factory.
-Supports FFMP and variable-resolution FFMP only.
+Registers ``ffmp_async`` and ``ffmp_sync`` (src/formulations/ffmp.py) and the
+variable-resolution ``ffmp_N`` family. No accessor has a default formulation.
 
 Exported API
 ------------
@@ -22,6 +23,10 @@ Exported API
     make_constraint_function(name) -> callable: dv_vector -> DV-space violation list
     make_post_sim_constraint_function() -> callable: borg_objs -> violation list
     generate_ffmp_formulation(n_zones) -> formulation dict
+    n_zones_of(name)            -> zone count of an "ffmp_N" name, else None
+    curtailment_totals(name, params) -> NYC and Montague reductions by stage
+    stagewise_params(name, params)   -> params with the stage-wise steps added
+    sync_to_async(dv_vector)    -> the same policy as an ffmp_async vector
 
 Circular-import note
 --------------------
@@ -31,9 +36,18 @@ Circular-import note
     imports executed at call time, not at import time.
 """
 
+import re
+
 import numpy as np
 
-from .ffmp import FFMP_FORMULATION, generate_ffmp_formulation, _merge_salt_front_dvs
+from .ffmp import (
+    CURTAILMENT_STAGES,
+    FFMP_ASYNC,
+    FFMP_SYNC,
+    _merge_salt_front_dvs,
+    async_curtailment_values,
+    generate_ffmp_formulation,
+)
 
 # Sentinel: track which formulation dicts have already had salt-front DVs
 # merged so repeated `get_formulation` calls don't double-merge.
@@ -62,6 +76,10 @@ __all__ = [
     "make_constraint_function",
     "make_post_sim_constraint_function",
     "generate_ffmp_formulation",
+    "n_zones_of",
+    "curtailment_totals",
+    "stagewise_params",
+    "sync_to_async",
 ]
 
 
@@ -70,15 +88,22 @@ __all__ = [
 ###############################################################################
 
 FORMULATIONS = {
-    "ffmp": FFMP_FORMULATION,
+    "ffmp_async": FFMP_ASYNC,
+    "ffmp_sync": FFMP_SYNC,
 }
+
+
+def n_zones_of(name: str) -> int | None:
+    """Zone count of an ``ffmp_N`` variant name; None for any other name."""
+    match = re.fullmatch(r"ffmp_(\d+)", name)
+    return int(match[1]) if match else None
 
 
 ###############################################################################
 # DV accessors
 ###############################################################################
 
-def get_formulation(name: str = "ffmp") -> dict:
+def get_formulation(name: str) -> dict:
     """Return the formulation dict for *name*.
 
     Supports dynamic N-zone formulations via the pattern "ffmp_N" where N is
@@ -100,36 +125,31 @@ def get_formulation(name: str = "ffmp") -> dict:
         # first access. Idempotent via the _SALT_FRONT_MERGED_FLAGS sentinel.
         # Defer to call time so we don't trigger a partial-import cycle
         # against config.py at module load.
-        if name in ("ffmp",) and not _SALT_FRONT_MERGED_FLAGS.get(name):
+        if not _SALT_FRONT_MERGED_FLAGS.get(name):
             _merge_salt_front_dvs(formulation["decision_variables"])
             _SALT_FRONT_MERGED_FLAGS[name] = True
         return formulation
-    if name.startswith("ffmp_"):
-        try:
-            n = int(name.split("_")[1])
-        except (IndexError, ValueError):
-            pass
-        else:
-            if n >= 2:
-                # generate_ffmp_formulation already merges salt-front DVs.
-                return generate_ffmp_formulation(n)
+    n = n_zones_of(name)
+    if n is not None and n >= 2:
+        # generate_ffmp_formulation already merges salt-front DVs.
+        return generate_ffmp_formulation(n)
     raise ValueError(
         f"Unknown formulation '{name}'. "
         f"Available: {list(FORMULATIONS.keys())} or 'ffmp_N' for N-zone variants."
     )
 
 
-def get_var_names(formulation_name: str = "ffmp") -> list:
+def get_var_names(formulation_name: str) -> list:
     """Ordered list of decision variable names."""
     return list(get_formulation(formulation_name)["decision_variables"].keys())
 
 
-def get_n_vars(formulation_name: str = "ffmp") -> int:
+def get_n_vars(formulation_name: str) -> int:
     """Number of decision variables."""
     return len(get_formulation(formulation_name)["decision_variables"])
 
 
-def get_bounds(formulation_name: str = "ffmp") -> tuple:
+def get_bounds(formulation_name: str) -> tuple:
     """Decision variable bounds as a pair of numpy arrays.
 
     Returns:
@@ -141,10 +161,68 @@ def get_bounds(formulation_name: str = "ffmp") -> tuple:
     return np.array(lower), np.array(upper)
 
 
-def get_baseline_values(formulation_name: str = "ffmp") -> np.ndarray:
+def get_baseline_values(formulation_name: str) -> np.ndarray:
     """Default (baseline FFMP) decision variable values."""
     dvs = get_formulation(formulation_name)["decision_variables"]
     return np.array([spec["baseline"] for spec in dvs.values()])
+
+
+###############################################################################
+# NYC and Montague curtailment
+###############################################################################
+
+def curtailment_totals(formulation_name: str, params: dict) -> dict:
+    """Total NYC and Montague reductions in force at each drought stage.
+
+    Args:
+        formulation_name: ``"ffmp_async"`` or ``"ffmp_sync"``.
+        params: DV name -> value.
+
+    Returns:
+        ``{"nyc": (L3, L4, L5), "montague": (L3, L4, L5)}`` as fractions of the
+        Decree allocation and of the normal flow target (annual mean).
+    """
+    return get_formulation(formulation_name)["curtailment"](params)
+
+
+def stagewise_params(formulation_name: str, params: dict) -> dict:
+    """Parameters with the NYC and Montague stage-wise steps filled in.
+
+    ``src.simulation`` writes the model tables from stage-wise steps (the
+    additional reduction on entry to each stage), whatever the formulation
+    searches.
+
+    Args:
+        formulation_name: ``"ffmp_async"`` or ``"ffmp_sync"``.
+        params: DV name -> value.
+
+    Returns:
+        A new dict: ``params`` plus any step it does not already hold.
+    """
+    totals = curtailment_totals(formulation_name, params)
+    steps = {}
+    for party, prefix in (("nyc", "nyc_allocation_reduction"),
+                          ("montague", "montague_flow_target_reduction")):
+        previous = 0.0
+        for stage, total in zip(CURTAILMENT_STAGES, totals[party]):
+            steps[f"{prefix}_{stage}"] = total - previous
+            previous = total
+    return {**steps, **params}
+
+
+def sync_to_async(dv_vector) -> np.ndarray:
+    """Express an ``ffmp_sync`` policy as the equivalent ``ffmp_async`` vector.
+
+    Args:
+        dv_vector: An ``ffmp_sync`` decision vector.
+
+    Returns:
+        The ``ffmp_async`` vector that decodes to the same operating rules.
+    """
+    params = dict(zip(get_var_names("ffmp_sync"), dv_vector))
+    for party, totals in curtailment_totals("ffmp_sync", params).items():
+        params.update(async_curtailment_values(party, totals))
+    return np.array([params[name] for name in get_var_names("ffmp_async")])
 
 
 ###############################################################################
@@ -326,7 +404,7 @@ def get_constraint_names() -> list:
     return list(CONSTRAINT_NAMES)
 
 
-def make_constraint_function(formulation_name: str = "ffmp"):
+def make_constraint_function(formulation_name: str):
     """Return the DV-SPACE constraint-violation callable for a FFMP formulation.
 
     The returned callable is pure DV arithmetic (no simulation, no config
@@ -337,7 +415,7 @@ def make_constraint_function(formulation_name: str = "ffmp"):
     ``make_post_sim_constraint_function``.
 
     Args:
-        formulation_name: "ffmp" or "ffmp_N" (N-zone variable-resolution FFMP).
+        formulation_name: A registered name or "ffmp_N" (N-zone variant).
 
     Returns:
         Callable: dv_vector -> list of ``len(DV_CONSTRAINT_NAMES)`` violation
@@ -409,11 +487,11 @@ def make_post_sim_constraint_function(items=None):
 # Objective function factory
 ###############################################################################
 
-def make_objective_function(formulation_name: str = "ffmp"):
+def make_objective_function(formulation_name: str):
     """Return a Borg-compatible evaluation callable for a FFMP formulation.
 
     Args:
-        formulation_name: "ffmp" or "ffmp_N" (N-zone variable-resolution FFMP).
+        formulation_name: A registered name or "ffmp_N" (N-zone variant).
 
     Returns:
         Callable: dv_vector -> list of floats (Borg-compatible, all minimised).

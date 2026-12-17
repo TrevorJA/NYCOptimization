@@ -4,14 +4,16 @@
 # artifacts on ONE common E_test and writes the cross-design tables + figures
 # (satisficing-threshold sweep, scorecard aggregation and ranking stability,
 # variance components, raw performance distributions, attainability screen).
-# Serial, no simulation; runs on a login node via `bash` as well.
+# Serial, no simulation; runs on a login node via `bash` as well. Serves the
+# scenario-design paper only (papers/scenario_design/); the FFMP
+# re-optimization paper reports one design and has no cross-design step.
 #
 # Env inputs (no positional args, no value flags):
 #   NYCOPT_REEVAL_ENSEMBLE_PRESET  required — the SAME E_test preset step 10
 #                                  re-evaluated on (campaign:
 #                                  etest_kn_50yr_n12500)
 #   NYCOPT_ENV_FILE                optional — objectives / MOEA config for the slug
-#   FORMULATION                    identifier, default ffmp
+#   FORMULATION                    identifier, default: the env file's
 #   SEED                           optional — restrict to one MOEA seed
 #
 # Submit (from repo root):
@@ -35,9 +37,9 @@ set -euo pipefail
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}/workflow/_common.sh"
 nycopt_setup_env
 nycopt_source_env_file optional
+nycopt_resolve_formulation ffmp_async
 
 : "${NYCOPT_REEVAL_ENSEMBLE_PRESET:?set the common held-out E_test explicitly — the same preset step 10 re-evaluated on}"
-FORMULATION="${FORMULATION:-ffmp}"
 SEED="${SEED:-}"
 
 ARGS="--formulation ${FORMULATION}"

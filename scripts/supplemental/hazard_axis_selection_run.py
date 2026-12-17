@@ -1,6 +1,6 @@
 """hazard_axis_selection_run.py - Choose the hazard-filling selection axes.
 
-Supplemental diagnostic (``docs/notes/methods/hazard_axis_selection.md``) that
+Supplemental diagnostic (``docs/notes/methods/scenario_design/hazard_axis_selection.md``) that
 picks which n in {4, 5, 6} of the candidate hazard metrics the hazard-filling
 design fills, on the candidate-pool hazard images alone (no simulation):
 

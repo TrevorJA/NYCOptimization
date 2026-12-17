@@ -193,7 +193,7 @@ def _read_long(reeval_dir: Path) -> pd.DataFrame:
 
 def _run(reeval_dir: Path, dvs, *, batch=None) -> None:
     reeval_dir.mkdir(exist_ok=True)
-    chunk_reeval.simulate_test_chunks("ffmp", dvs, solution_ids=[0, 1],
+    chunk_reeval.simulate_test_chunks("ffmp_async", dvs, solution_ids=[0, 1],
                                       seed=0, reeval_dir=reeval_dir,
                                       realization_batch=batch)
 
@@ -214,7 +214,7 @@ def test_chunk_reeval_reproduces_the_per_sow_ground_truth(tmp_path, monkeypatch)
     out = None
     reeval_dir.mkdir()
     out = chunk_reeval.simulate_test_chunks(
-        "ffmp", dvs, solution_ids=[0, 1], seed=0, reeval_dir=reeval_dir)
+        "ffmp_async", dvs, solution_ids=[0, 1], seed=0, reeval_dir=reeval_dir)
     assert out == reeval_dir
 
     long_df = _read_long(reeval_dir)
@@ -337,7 +337,7 @@ def test_standalone_merge_matches_injob(tmp_path, monkeypatch):
     deferred = tmp_path / "deferred"
     _run(deferred, dvs)
     assert not (deferred / "reeval_raw_meta.json").exists()  # merge really deferred
-    chunk_reeval.merge_test_chunks("ffmp", [0, 1], seed=0, reeval_dir=deferred)
+    chunk_reeval.merge_test_chunks("ffmp_async", [0, 1], seed=0, reeval_dir=deferred)
     pd.testing.assert_frame_equal(
         _read_long(tmp_path / "injob"), _read_long(deferred))
 
@@ -350,9 +350,9 @@ def test_standalone_merge_matches_injob(tmp_path, monkeypatch):
     for v in victims:
         v.unlink()
     with pytest.raises(FileNotFoundError, match="unit\\(s\\) missing"):
-        chunk_reeval.merge_test_chunks("ffmp", [0, 1], seed=0, reeval_dir=deferred)
+        chunk_reeval.merge_test_chunks("ffmp_async", [0, 1], seed=0, reeval_dir=deferred)
     monkeypatch.setattr(config, "CHUNK_MERGE_ALLOW_PARTIAL", 1)
-    chunk_reeval.merge_test_chunks("ffmp", [0, 1], seed=0, reeval_dir=deferred)
+    chunk_reeval.merge_test_chunks("ffmp_async", [0, 1], seed=0, reeval_dir=deferred)
     long_df = _read_long(deferred)
     gone = long_df[(long_df.solution_id == 1)
                    & (long_df.sow_id >= CHUNK // R_PER_SOW)]["value"]
@@ -460,7 +460,7 @@ def test_standalone_merge_reads_the_recorded_layout(tmp_path, monkeypatch):
     deferred = tmp_path / "deferred"
     _run(deferred, dvs, batch=2)
     monkeypatch.setattr(config, "SEARCH_REALIZATION_BATCH", 0)   # the merge job's env
-    chunk_reeval.merge_test_chunks("ffmp", [0, 1], seed=0, reeval_dir=deferred)
+    chunk_reeval.merge_test_chunks("ffmp_async", [0, 1], seed=0, reeval_dir=deferred)
     pd.testing.assert_frame_equal(_read_long(tmp_path / "ref"), _read_long(deferred))
 
     stem = deferred / "partial" / "units" / "chunk001" / "sol00001_b002"
@@ -468,11 +468,11 @@ def test_standalone_merge_reads_the_recorded_layout(tmp_path, monkeypatch):
         if p.exists():
             p.unlink()
     with pytest.raises(FileNotFoundError, match="sol1/chunk1/block2"):
-        chunk_reeval.merge_test_chunks("ffmp", [0, 1], seed=0, reeval_dir=deferred)
+        chunk_reeval.merge_test_chunks("ffmp_async", [0, 1], seed=0, reeval_dir=deferred)
 
     with pytest.raises(FileNotFoundError, match="layout.json"):
         (tmp_path / "empty").mkdir()
-        chunk_reeval.merge_test_chunks("ffmp", [0, 1], seed=0, reeval_dir=tmp_path / "empty")
+        chunk_reeval.merge_test_chunks("ffmp_async", [0, 1], seed=0, reeval_dir=tmp_path / "empty")
 
 
 def test_resume_refuses_another_unit_layout(tmp_path, monkeypatch):

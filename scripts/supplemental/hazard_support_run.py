@@ -1,6 +1,6 @@
 """hazard_support_run.py - Hazard-support decomposition of the E_test design contrast.
 
-Supplemental diagnostic (docs/notes/methods/hazard_support_decomposition.md; SI
+Supplemental diagnostic (docs/notes/methods/scenario_design/hazard_support_decomposition.md; SI
 Text S10): decomposes the ``hazard_filling`` - ``monte_carlo`` difference
 on E_test by where each state of the world (SOW) sits relative to the stationary
 candidate pool's hazard support. Zero simulation - every quantity reduces

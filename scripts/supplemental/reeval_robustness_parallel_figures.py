@@ -59,7 +59,7 @@ def search_front(res, slug: str, set_suffix: str) -> np.ndarray:
     """Search objectives (natural units) of the re-evaluated rows of the set."""
     set_file = (config.OUTPUTS_DIR / res.design / slug / "sets"
                 / f"{slug}{set_suffix}.set")
-    _, obj = load_reference_set(set_file, get_n_vars("ffmp"),
+    _, obj = load_reference_set(set_file, get_n_vars("ffmp_async"),
                                 n_objs=len(res.raw.obj_names))
     natural = obj * np.where(res.raw.direction_signs() > 0, -1.0, 1.0)
     return natural[np.asarray(res.raw.solution_ids, dtype=int)]
@@ -161,7 +161,7 @@ def render(res, a, demand: str | None, dominating: bool, out_dir: Path) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--design", default="historic")
-    p.add_argument("--slug", default="ffmp_obj8")
+    p.add_argument("--slug", default="ffmp_async_obj8")
     p.add_argument("--tag", default="etest_kn_50yr_n12500")
     p.add_argument("--criterion", default="compromise",
                    help="nyc_supply | downstream_flows | flood | compromise | "

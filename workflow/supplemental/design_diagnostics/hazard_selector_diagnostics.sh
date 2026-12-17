@@ -1,7 +1,7 @@
 #!/bin/bash
 # Production selector + axis-set diagnostic on one staged candidate pool
 # (diagnose_hazard_selectors.py, full battery; design and findings in
-# docs/notes/methods/hazard_selector_diagnostics.md). Selection-level only:
+# docs/notes/methods/scenario_design/hazard_selector_diagnostics.md). Selection-level only:
 # reads hazard_image.npz and the historical record named in the pool's
 # _meta.json, no simulation. The array index is the pool draw k; the pool slug
 # is statpool_10yr_n{P}_d{k} unless NYCOPT_SELDIAG_POOL_SLUG is exported.

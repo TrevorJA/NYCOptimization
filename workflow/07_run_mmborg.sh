@@ -5,7 +5,7 @@
 # (REQUIRED, no default); the pre-flight echoes it and fails fast on unstaged
 # designs.
 #
-# Env inputs: NYCOPT_ENV_FILE; FORMULATION (default ffmp); DRAW=k (default 0)
+# Env inputs: NYCOPT_ENV_FILE; FORMULATION (default: the env file's); DRAW=k (default 0)
 # selects the staged ensemble draw — the campaign searches draw 0 only;
 # --array index = Borg seed. Per-island NFE may depend on the seed
 # (MOEAConfig.max_evaluations_by_seed: `production` runs seed 1 to 750k and
@@ -49,7 +49,6 @@
 set -euo pipefail
 
 # Identifiers only — algorithm settings come from the env file + registries.
-export FORMULATION="${FORMULATION:-ffmp}"   # ffmp | ffmp_N (registry-validated in pre-flight)
 export SEED="${SEED:-${SLURM_ARRAY_TASK_ID:-1}}"
 DEBUG_SIM="${DEBUG_SIM:-false}"
 CHECKPOINT="${CHECKPOINT:-false}"           # disabled by default: islands share a checkpoint file (race-prone)
@@ -58,6 +57,7 @@ export DEBUG_SIM
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}/workflow/_common.sh"
 nycopt_setup_env
 nycopt_source_env_file required
+nycopt_resolve_formulation
 # Ensemble-draw identifier: DRAW= at submission wins, then an env-file or
 # inherited NYCOPT_ENSEMBLE_DRAW, else draw 0. Exported BEFORE the first
 # config import so the moea slug ("_d{k}" for k>0) and the staged-ensemble

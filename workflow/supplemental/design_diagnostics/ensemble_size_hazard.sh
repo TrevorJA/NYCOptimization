@@ -12,7 +12,7 @@
 
 # Ensemble-size diagnostics, stage 1: Layer A (hazard-space representativeness
 # vs N, selection level, no simulation) + the fixed policy set + the library
-# plan (docs/notes/methods/ensemble_size_diagnostics.md §§3-4).
+# plan (docs/notes/methods/scenario_design/ensemble_size_diagnostics.md §§3-4).
 #
 # Reads the staged P=1e6 pool hazard images (d0-d1), the two matched designs'
 # epsilon-filtered reference sets, and their campaign re-eval cubes

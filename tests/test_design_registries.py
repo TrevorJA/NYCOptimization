@@ -452,8 +452,8 @@ def test_max_time_seconds_conversion():
 def test_run_output_dir_layout(tmp_path, monkeypatch):
     import config
     monkeypatch.setattr(config, "OUTPUTS_DIR", tmp_path)
-    p = config.run_output_dir("hazard_filling_du", "ffmp_obj8_sal", "sets")
-    assert p == tmp_path / "hazard_filling_du" / "ffmp_obj8_sal" / "sets"
+    p = config.run_output_dir("hazard_filling_du", "ffmp_async_obj8_sal", "sets")
+    assert p == tmp_path / "hazard_filling_du" / "ffmp_async_obj8_sal" / "sets"
     assert p.is_dir()
 
 
@@ -465,10 +465,10 @@ def test_figure_dir_for_routes_explicitly(tmp_path, monkeypatch):
     import config
     monkeypatch.setattr(config, "FIGURES_DIR", tmp_path)
     monkeypatch.setattr(config, "FIG_EXPLORATORY_DIR", tmp_path / "_exploratory")
-    stable = config.figure_dir_for("historic", "ffmp_obj8", "pareto")
-    assert stable == tmp_path / "historic" / "ffmp_obj8" / "pareto"
-    expl = config.figure_dir_for("historic", "ffmp_obj8", "scenario_discovery")
-    assert expl == (tmp_path / "_exploratory" / "historic" / "ffmp_obj8"
+    stable = config.figure_dir_for("historic", "ffmp_async_obj8", "pareto")
+    assert stable == tmp_path / "historic" / "ffmp_async_obj8" / "pareto"
+    expl = config.figure_dir_for("historic", "ffmp_async_obj8", "scenario_discovery")
+    assert expl == (tmp_path / "_exploratory" / "historic" / "ffmp_async_obj8"
                     / "scenario_discovery")
     with pytest.raises(ValueError):
-        config.figure_dir_for("historic", "ffmp_obj8", "made_up_kind")
+        config.figure_dir_for("historic", "ffmp_async_obj8", "made_up_kind")

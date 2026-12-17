@@ -13,16 +13,16 @@
 # (1 controller + 2 islands x (38 workers + 1 master), sized to this
 # allocation via the NTASKS_MPI caller override).
 #
-# Default targets: ffmp + variable-resolution FFMP at each N in FFMP_VR_N_SWEEP.
-# ffmp_6 is structurally identical to ffmp and is omitted from the default set.
+# Default targets: the two curtailment formulations + variable-resolution FFMP at
+# each N in FFMP_VR_N_SWEEP.
 #
 # Usage (from repo root):
-#   bash workflow/submit_smoke.sh                    # default 4 targets
+#   bash workflow/submit_smoke.sh                    # default 5 targets
 #   bash workflow/submit_smoke.sh ffmp_10            # specific N-zone variant
 #   bash workflow/submit_smoke.sh --dry-run          # print sbatch cmds only
 #
 # After jobs finish, generate diagnostics:
-#   bash workflow/09_run_diagnostics.sh smoke_ffmp smoke_ffmp_8 smoke_ffmp_10 smoke_ffmp_12
+#   bash workflow/09_run_diagnostics.sh smoke_ffmp_async smoke_ffmp_sync smoke_ffmp_8 smoke_ffmp_10 smoke_ffmp_12
 
 set -euo pipefail
 
@@ -40,7 +40,7 @@ for a in "$@"; do
     fi
 done
 
-DEFAULT_TARGETS=(ffmp ffmp_8 ffmp_10 ffmp_12)
+DEFAULT_TARGETS=(ffmp_async ffmp_sync ffmp_8 ffmp_10 ffmp_12)
 if [[ ${#ARGS[@]} -eq 0 ]]; then
     TARGETS=("${DEFAULT_TARGETS[@]}")
 else

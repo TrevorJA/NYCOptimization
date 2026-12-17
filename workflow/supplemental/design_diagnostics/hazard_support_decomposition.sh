@@ -11,7 +11,7 @@
 #SBATCH --error=logs/hazard_support_decomposition_%j.err
 
 # Hazard-support decomposition of the E_test design contrast
-# (docs/notes/methods/hazard_support_decomposition.md; SI Text S10). Zero
+# (docs/notes/methods/scenario_design/hazard_support_decomposition.md; SI Text S10). Zero
 # simulation. Stage A scores the E_test sub-window hazard image (125,000 x 8)
 # against the three P=1e6 candidate-pool images on the six campaign selection
 # axes and labels support strata; stage B (run when both matched designs have
@@ -27,7 +27,7 @@
 # a sourced production env file (NYCOPT_REGRET_TAU, NYCOPT_CRITERIA_VARIANT).
 #
 # Submit:
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_monte_carlo_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_monte_carlo_production.env \
 #          workflow/supplemental/design_diagnostics/hazard_support_decomposition.sh
 # Switches: NYCOPT_HSD_SMOKE=1 (P=2,000 pools, first 200 SOWs, smoke_ prefix),
 # NYCOPT_HSD_REFRESH=1 (stage-A recompute), NYCOPT_HSD_FIGURES_ONLY=1 (redraw

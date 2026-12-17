@@ -5,9 +5,9 @@
 # scripts/supplemental/epsilon_union_refilter.py (CANDIDATES).
 #
 # Submit from the repo root:
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
 #       workflow/supplemental/results_diagnostics/epsilon_union_refilter.sh \
-#       --scenario historic --slug ffmp_obj8 --seed 1
+#       --scenario historic --slug ffmp_async_obj8 --seed 1
 #
 # Outputs: outputs/supplemental/epsilon_union_refilter/{scenario}/{slug}/.
 # Sizing: parses the island runtime files once and box-filters a few thousand rows

@@ -11,7 +11,7 @@ lines copied byte-for-byte, trailing `#` terminator).
 Usage (from repo root, venv; submit via the epsilon_ensemble_refilter.sh
 launcher or any `shared` job):
     python3 scripts/supplemental/write_refiltered_sets.py \
-        --slug ffmp_obj8 --suffix eps20260812 \
+        --slug ffmp_async_obj8 --suffix eps20260812 \
         --scenarios historic monte_carlo hazard_filling_stationary
 """
 
@@ -34,7 +34,7 @@ import numpy as np  # noqa: E402
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--slug", default="ffmp_obj8")
+    ap.add_argument("--slug", default="ffmp_async_obj8")
     ap.add_argument("--suffix", default="eps20260812")
     ap.add_argument("--scenarios", nargs="+",
                     default=["historic", "monte_carlo",
@@ -42,7 +42,7 @@ def main():
     args = ap.parse_args()
 
     eps = np.array(get_epsilons(), dtype=float)
-    n_vars, n_objs = get_n_vars("ffmp"), get_n_objs()
+    n_vars, n_objs = get_n_vars("ffmp_async"), get_n_objs()
     print(f"registry epsilons: {[float(e) for e in eps]}", flush=True)
 
     for scenario in args.scenarios:

@@ -150,7 +150,7 @@ def test_with_indices_override_does_not_mutate_original():
 # ---------------------------------------------------------------------------
 
 def _slug_with_env(env_overrides: dict) -> str:
-    """Spawn a subprocess that imports config and prints derive_slug('ffmp')."""
+    """Spawn a subprocess that imports config and prints derive_slug('ffmp_async')."""
     env = os.environ.copy()
     # Strip any pre-existing NYCOPT_* state that could pollute the test.
     for k in list(env):
@@ -160,7 +160,7 @@ def _slug_with_env(env_overrides: dict) -> str:
     code = (
         "import sys; sys.path.insert(0, '.'); "
         "from config import derive_slug; "
-        "print(derive_slug('ffmp'))"
+        "print(derive_slug('ffmp_async'))"
     )
     result = subprocess.run(
         [sys.executable, "-c", code],
@@ -183,7 +183,7 @@ def test_derive_slug_production_clean():
     """Production MOEA config emits a clean slug with no algorithm suffix and
     no ensemble fragment (the ensemble is the parent {scenario} dir)."""
     slug = _slug_with_env({"NYCOPT_MOEA_CONFIG": "production"})
-    assert slug.startswith("ffmp_obj8")
+    assert slug.startswith("ffmp_async_obj8")
     assert "wcu" not in slug
     assert "smoke" not in slug
 

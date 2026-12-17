@@ -148,12 +148,12 @@ def test_evaluate_uses_search_ensemble_spec_default(monkeypatch):
         sim, "run_simulation_ensemble_inmemory", fake_ensemble,
     )
     monkeypatch.setattr(
-        sim, "dvs_to_config", lambda dv, formulation_name="ffmp": object(),
+        sim, "dvs_to_config", lambda dv, formulation_name="ffmp_async": object(),
     )
 
     # Default search preset is historic_single -> legacy path
     sim.evaluate(
-        dv_vector=np.zeros(1), formulation_name="ffmp",
+        dv_vector=np.zeros(1), formulation_name="ffmp_async",
         objective_set=FakeObjSet(),
     )
     assert called["legacy"] == 1
@@ -187,11 +187,11 @@ def test_evaluate_dispatches_to_ensemble_when_spec_is_ensemble(monkeypatch,
         sim, "run_simulation_ensemble_inmemory", fake_ensemble,
     )
     monkeypatch.setattr(
-        sim, "dvs_to_config", lambda dv, formulation_name="ffmp": object(),
+        sim, "dvs_to_config", lambda dv, formulation_name="ffmp_async": object(),
     )
 
     objs = sim.evaluate(
-        dv_vector=np.zeros(1), formulation_name="ffmp",
+        dv_vector=np.zeros(1), formulation_name="ffmp_async",
         objective_set=FakeObjSet(), ensemble_spec=wcu5_spec,
     )
     assert called["ensemble"] == 1
@@ -208,7 +208,7 @@ def test_evaluate_raises_when_ensemble_objset_missing(monkeypatch, wcu5_spec):
         lambda cfg, spec: [{}] * spec.n_realizations,
     )
     monkeypatch.setattr(
-        sim, "dvs_to_config", lambda dv, formulation_name="ffmp": object(),
+        sim, "dvs_to_config", lambda dv, formulation_name="ffmp_async": object(),
     )
 
     class LegacyOnlyObjSet:
@@ -220,7 +220,7 @@ def test_evaluate_raises_when_ensemble_objset_missing(monkeypatch, wcu5_spec):
 
     with pytest.raises(NotImplementedError, match="compute_for_borg_ensemble"):
         sim.evaluate(
-            dv_vector=np.zeros(1), formulation_name="ffmp",
+            dv_vector=np.zeros(1), formulation_name="ffmp_async",
             objective_set=LegacyOnlyObjSet(), ensemble_spec=wcu5_spec,
         )
 
@@ -317,15 +317,15 @@ def test_evaluate_batched_matches_unbatched(monkeypatch, wcu5_spec):
                            for i in spec.realization_indices],
     )
     monkeypatch.setattr(
-        sim, "dvs_to_config", lambda dv, formulation_name="ffmp": object(),
+        sim, "dvs_to_config", lambda dv, formulation_name="ffmp_async": object(),
     )
 
     unbatched = sim.evaluate(
-        np.zeros(1), objective_set=objset, ensemble_spec=wcu5_spec,
+        np.zeros(1), "ffmp_async", objective_set=objset, ensemble_spec=wcu5_spec,
         realization_batch=0,
     )
     batched = sim.evaluate(
-        np.zeros(1), objective_set=objset, ensemble_spec=wcu5_spec,
+        np.zeros(1), "ffmp_async", objective_set=objset, ensemble_spec=wcu5_spec,
         realization_batch=2,
     )
     assert unbatched == batched
@@ -385,8 +385,8 @@ def test_ensemble_returns_list_of_n_distinct_data_dicts(wcu5_spec):
     from src.formulations import get_baseline_values
     from src.simulation import dvs_to_config, run_simulation_ensemble_inmemory
 
-    dv_baseline = np.array(get_baseline_values("ffmp"))
-    nyc_config = dvs_to_config(dv_baseline, formulation_name="ffmp")
+    dv_baseline = np.array(get_baseline_values("ffmp_async"))
+    nyc_config = dvs_to_config(dv_baseline, formulation_name="ffmp_async")
 
     data_per_real = run_simulation_ensemble_inmemory(nyc_config, wcu5_spec)
 

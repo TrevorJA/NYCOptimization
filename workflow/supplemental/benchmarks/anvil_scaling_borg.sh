@@ -25,7 +25,6 @@ set -euo pipefail
 
 # Identifiers only — geometry comes from NYCOPT_MOEA_CONFIG (submit-time
 # export), everything else from the env file + registries.
-export FORMULATION="${FORMULATION:-ffmp}"
 SEED="${SEED:-${SLURM_ARRAY_TASK_ID:-1}}"
 DEBUG_SIM="${DEBUG_SIM:-true}"   # short window is this stage's design point
 export DEBUG_SIM
@@ -33,6 +32,7 @@ export DEBUG_SIM
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/workflow/_common.sh"
 nycopt_setup_env
 nycopt_source_env_file required
+nycopt_resolve_formulation
 nycopt_pin_threads
 nycopt_read_run_identity
 nycopt_check_allocation

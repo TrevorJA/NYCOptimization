@@ -50,7 +50,7 @@ PROJECT_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_DIR))
 
 import config
-from src.formulations import get_bounds, get_n_vars
+from src.formulations import get_bounds, get_n_vars, n_zones_of
 from src.plotting.style import apply_style
 from src.solution_selection import (
     Selection, best_single, compromise_scores, dominance_mask,
@@ -103,7 +103,7 @@ def _load_baseline(formulation: str, scenario: str,
         FileNotFoundError: If the scenario's baseline CSV is missing.
         ValueError: If its header is not exactly ``obj_names``, in order.
     """
-    path = config.baseline_objectives_csv(formulation, scenario)
+    path = config.baseline_objectives_csv(scenario)
     if not path.exists():
         raise FileNotFoundError(
             f"baseline objectives not found: {path}\n"
@@ -300,7 +300,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scenario", default="historic")
     ap.add_argument("--slug", default="ffmp_obj8_mm_full")
-    ap.add_argument("--formulation", default="ffmp")
+    ap.add_argument("--formulation", default="ffmp_async")
     ap.add_argument("--set-file", default=None,
                     help="Reference set override (default: the run's merged set)")
     ap.add_argument("--out-dir", default=None,
@@ -351,7 +351,7 @@ def main() -> int:
     else:
         baseline = _load_baseline(args.formulation, args.scenario, obj_names)
         print(f"[baseline] "
-              f"{config.baseline_objectives_csv(args.formulation, args.scenario)}")
+              f"{config.baseline_objectives_csv(args.scenario)}")
         dom_mask = _report_dominance(natural, baseline, directions, obj_names)
     print()
 
@@ -408,7 +408,7 @@ def main() -> int:
         print("[figure] skipping explore_09_dv_ranges: no computable criteria "
               "(no baseline and no NYC-storage objective)")
 
-    if args.formulation == "ffmp":
+    if n_zones_of(args.formulation) is None:
         from src.plotting.policy_rules import plot_policy_rules
         for s in highlighted:
             _figure(f"explore_04_policy_rules_{_slugify(s.label)}",
@@ -418,7 +418,7 @@ def main() -> int:
                         output_file=p), out_dir)
     else:
         print(f"[figure] skipping policy-rule panels: plot_policy_rules is "
-              f"tuned for the ffmp panel structure, not '{args.formulation}'")
+              f"tuned for the standard FFMP zones, not '{args.formulation}'")
 
     if args.skip_timeseries:
         print("\n[timeseries] skipped (--skip-timeseries)")

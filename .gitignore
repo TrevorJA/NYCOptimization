@@ -8,17 +8,17 @@ venv/
 # ============================================================================
 # outputs/ is NOT tracked. Everything under it (result CSVs, reference sets,
 # figures, HDF5, manifests, ...) is machine-local and regenerable from the
-# tracked workflow/ scripts + env files. The only synced figures are the
-# final manuscript set in figures/manuscript/ (outside outputs/).
+# tracked workflow/ scripts + env files. The only synced figures are each
+# paper's main-text set in papers/{paper}/figures/main/ (outside outputs/).
 # If a specific result must travel between machines, copy it out of band
 # (rsync/scp) rather than committing it.
 # ============================================================================
 outputs/
 
-# Top-level figures/: only the final manuscript set is synced (the SI tier
-# renders to figures/si/; every other figure lives under outputs/figures/).
-figures/*
-!figures/manuscript/
+# papers/{paper}/figures/: only the main-text set is synced (the SI tier is
+# machine-local; every other figure lives under outputs/figures/).
+papers/*/figures/*
+!papers/*/figures/main/
 
 # Borg MOEA (licensed, not distributed)
 lib/borg/
@@ -59,7 +59,9 @@ scripts/temporary/*
 !scripts/temporary/.gitkeep
 docs/prior_study_presentations/*
 docs/experimental_proposal/*
-docs/*.pptx
-# Superseded-results archive (symlink into projects space; see TODO.md "Archive")
+docs/presentations/*.pptx
+!docs/presentations/NYCOptimization_project_presentation.pptx
+!docs/presentations/NYCOptimization_project_presentation_revised.pptx
+# Superseded-results archive (symlink into projects space; see archive/README.md)
 archive
 archive/

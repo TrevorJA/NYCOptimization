@@ -2,7 +2,7 @@
 scenario_designs.py - Registry of scenario designs for the MOEA search ensemble.
 
 A scenario design is the construction recipe for the streamflow ensemble used
-during search (``docs/notes/methods/scenario_design_methods.md``). This module
+during search (``docs/notes/methods/scenario_design/scenario_design_methods.md``). This module
 maps a design name (e.g. ``"historic"``, ``"hazard_filling_stationary"``) to an
 immutable ``ScenarioDesign``; the design name is the top level of the output
 tree, ``outputs/{design}/{moea_slug}/...``.

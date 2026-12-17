@@ -1,12 +1,14 @@
-"""Tests for the stage-wise flow-target reduction DVs.
+"""Tests for the flow-target reduction DVs.
 
 Covers the registry (`src/formulations/ffmp.py`) and the decode
-(`_apply_flow_target_reductions` via `dvs_to_config`): each DV is the
+(`_apply_flow_target_reductions` via `dvs_to_config`): each stage-wise DV is the
 additional fractional reduction of a gauge's flow target on entry to a drought
 stage, the decoded monthly row is the default row rescaled to a month-weighted
 mean of 1 minus the running sum (capped at 1.0), the baseline vector
 reproduces the model's default tables exactly, and the summed upper bounds
-give each gauge's maximum total reduction.
+give each gauge's maximum total reduction. The Montague variables of `ffmp_async`
+and the Montague tie of `ffmp_sync` are covered in
+tests/test_curtailment_formulations.py.
 """
 
 import copy
@@ -26,12 +28,14 @@ from src.formulations import (
     get_formulation,
     get_n_vars,
     get_var_names,
+    n_zones_of,
 )
 from src.formulations.ffmp import (
     _DEFAULT_FLOW_TARGET_FACTORS,
     FLOW_TARGET_MAX_TOTAL_REDUCTION,
     MONTAGUE_MAX_TOTAL_REDUCTION,
     TRENTON_MAX_TOTAL_REDUCTION,
+    async_curtailment_values,
 )
 from src.simulation import (
     _apply_flow_target_reductions,
@@ -44,10 +48,10 @@ from src.simulation import (
 GAUGES = {"montague": "delMontague", "trenton": "delTrenton"}
 LEVELS = ["level1a", "level1b", "level1c", "level2",
           "level3", "level4", "level5"]
-FORMULATIONS = ["ffmp"] + [f"ffmp_{n}" for n in FFMP_VR_N_SWEEP]
+FORMULATIONS = ["ffmp_async", "ffmp_sync"] + [f"ffmp_{n}" for n in FFMP_VR_N_SWEEP]
 
 
-def _dv(formulation="ffmp", **overrides):
+def _dv(formulation="ffmp_async", **overrides):
     names = get_var_names(formulation)
     dv = get_baseline_values(formulation).copy()
     for name, value in overrides.items():
@@ -69,26 +73,18 @@ def _stage_rows(cfg, ref, loc_key):
             for lvl in levels if _row(ref, lvl, loc_key).min() < 1.0]
 
 
-def test_dv_registry():
-    names = get_var_names("ffmp")
-    assert get_n_vars("ffmp") == 32
-    assert names[-6:] == [
-        f"{loc}_flow_target_reduction_{stage}"
-        for loc in GAUGES for stage in ("L3", "L4", "L5")
-    ]
+@pytest.mark.parametrize("formulation", ["ffmp_async", "ffmp_sync"])
+def test_trenton_registry(formulation):
+    """Trenton is searched identically in both formulations."""
+    names = get_var_names(formulation)
+    assert names[-3:] == [f"trenton_flow_target_reduction_{s}"
+                          for s in ("L3", "L4", "L5")]
     assert not any(n.startswith("mrf_") for n in names)
-    dvs = get_formulation("ffmp")["decision_variables"]
-    for stage in ("L3", "L4", "L5"):
-        assert dvs[f"montague_flow_target_reduction_{stage}"]["bounds"] \
-            == [0.0, 0.15]
-    assert dvs["trenton_flow_target_reduction_L3"]["bounds"] == [0.0, 0.20]
-    assert dvs["trenton_flow_target_reduction_L4"]["bounds"] == [0.0, 0.10]
-    assert dvs["trenton_flow_target_reduction_L5"]["bounds"] == [0.0, 0.10]
-    # FFMP baseline increments: Montague 1,750 -> 1,650 -> 1,550 cfs, then the
-    # month-weighted mean of the seasonal L5 row; Trenton 3,000 -> 2,700 cfs.
-    baselines = [dvs[n]["baseline"] for n in names[-6:]]
-    assert baselines == pytest.approx(
-        [2 / 35, 2 / 35, 19 / 420, 0.10, 0.0, 0.0], abs=1e-8)
+    dvs = get_formulation(formulation)["decision_variables"]
+    specs = [dvs[n] for n in names[-3:]]
+    assert [s["bounds"] for s in specs] == [[0.0, 0.20], [0.0, 0.10], [0.0, 0.10]]
+    # 3,000 -> 2,700 cfs, once, at L3.
+    assert [s["baseline"] for s in specs] == pytest.approx([0.10, 0.0, 0.0])
 
 
 @pytest.mark.parametrize("formulation", FORMULATIONS)
@@ -99,6 +95,9 @@ def test_summed_uppers_equal_the_maximum_total_reduction(formulation):
     for loc, depth in FLOW_TARGET_MAX_TOTAL_REDUCTION.items():
         specs = [spec for name, spec in dvs.items()
                  if name.startswith(f"{loc}_flow_target_reduction_")]
+        if loc == "montague" and n_zones_of(formulation) is None:
+            assert not specs
+            continue
         assert specs
         assert all(spec["bounds"][0] == 0.0 for spec in specs)
         assert all(0.0 <= spec["baseline"] <= spec["bounds"][1]
@@ -140,13 +139,11 @@ def test_reduction_cumulative_decode():
     minus the running sum, flat rows are flat at that value, and the seasonal
     Montague L5 row keeps its default shape."""
     cfg = dvs_to_config(
-        _dv(montague_flow_target_reduction_L3=0.05,
-            montague_flow_target_reduction_L4=0.10,
-            montague_flow_target_reduction_L5=0.10,
+        _dv(**async_curtailment_values("montague", (0.05, 0.15, 0.25)),
             trenton_flow_target_reduction_L3=0.20,
             trenton_flow_target_reduction_L4=0.05,
             trenton_flow_target_reduction_L5=0.10),
-        "ffmp",
+        "ffmp_async",
     )
     ref = _get_cached_defaults()
     assert _row(cfg, "level3", "delMontague") == pytest.approx(0.95)
@@ -167,9 +164,9 @@ def test_zero_reductions_cap_at_the_unreduced_target():
     """Zero reductions restore the full target wherever the row is flat. The
     seasonal Montague L5 row is capped at 1.0 in its high months and keeps a
     residual cut in its low months (December to April)."""
-    zero = {name: 0.0 for name in get_var_names("ffmp")
-            if "_flow_target_reduction_" in name}
-    cfg = dvs_to_config(_dv(**zero), "ffmp")
+    zero = {name: 0.0 for name in get_var_names("ffmp_async")
+            if name.startswith(("montague_", "trenton_"))}
+    cfg = dvs_to_config(_dv(**zero), "ffmp_async")
     ref = _get_cached_defaults()
     for loc_key in GAUGES.values():
         for lvl in ("level3", "level4"):
@@ -182,7 +179,8 @@ def test_zero_reductions_cap_at_the_unreduced_target():
     assert l5.min() == pytest.approx(0.771428571 / l5_ref.mean())  # ~0.918
 
 
-@pytest.mark.parametrize("formulation", FORMULATIONS)
+@pytest.mark.parametrize(
+    "formulation", [f for f in FORMULATIONS if f != "ffmp_sync"])
 def test_upper_bounds_give_the_maximum_depth(formulation):
     """All reductions at their upper bounds: the deepest stage's row mean is
     1 minus the gauge's maximum total reduction (Montague 0.55, about 963 cfs;
@@ -190,7 +188,7 @@ def test_upper_bounds_give_the_maximum_depth(formulation):
     names = get_var_names(formulation)
     _, upper = get_bounds(formulation)
     deepest = {n: upper[i] for i, n in enumerate(names)
-               if "_flow_target_reduction_" in n}
+               if n.startswith(("montague_", "trenton_"))}
     cfg = dvs_to_config(_dv(formulation, **deepest), formulation)
     ref = _constraint_defaults(formulation)
     for loc, loc_key in GAUGES.items():

@@ -11,6 +11,8 @@ runtime-snapshot extraction, and the K = 1 fallback of the variance
 decomposition.
 """
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -181,3 +183,20 @@ def test_campaign_etest_is_the_500_sow_design_in_whole_chunks():
     assert v.n_realizations == 12_500 and v.n_realizations % E_TEST_CHUNK_SIZE == 0
     assert v.n_chunks == 25
     assert campaign_reeval_preset() == v.slug == "etest_kn_50yr_n12500"
+
+
+@pytest.mark.parametrize("formulation", ["ffmp_async", "ffmp_sync"])
+def test_historic_runs_five_seeds_at_750k(formulation):
+    """Both formulations run the same five budgets, and the step-08 merge, which
+    loops over n_seeds, reads all of them."""
+    lines = (PROJECT_DIR / f"workflow/envs/{formulation}_obj8_historic_production.env"
+             ).read_text(encoding="utf-8").splitlines()
+    env = {k: v.strip("\"'") for k, v in
+           (line.split("=", 1) for line in lines if line.startswith("NYCOPT_"))}
+    code = ("import config; c = config.ACTIVE_MOEA_CONFIG; "
+            "print(c.n_seeds, *[c.max_evaluations_for_seed(s) * c.n_islands "
+            "for s in range(1, c.n_seeds + 1)])")
+    run = subprocess.run([sys.executable, "-c", code], cwd=PROJECT_DIR, text=True,
+                         capture_output=True, env={**os.environ, **env})
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.split()[-6:] == ["5"] + ["750000"] * 5

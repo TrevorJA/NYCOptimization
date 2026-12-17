@@ -2,7 +2,7 @@
 
 *Entry point for new readers. Details live in `docs/notes/`; this page states what the
 study is, what is decided, and what is still open. The manuscript at
-`docs/manuscript/Amestoy_NYC_reoptimization_manuscript_draft.md` is the authoritative
+`papers/scenario_design/manuscript.md` is the authoritative
 description of the method. Where a note and the code disagree, the code is the record
 of what exists and the note is a proposal.*
 
@@ -11,19 +11,30 @@ of what exists and the note is a proposal.*
 ## The study in one paragraph
 
 We re-optimize the operating rules of the four NYC reservoirs in the Delaware River
-Basin (the FFMP rule structure, 32 decision variables) with the multi-master Borg MOEA
+Basin (the FFMP rule structure, 32 decision variables, formulation `ffmp_async`) with the multi-master Borg MOEA
 coupled to the Pywr-DRB simulation model. The methodological contribution is not the
 re-optimization itself but a controlled test of how the streamflow scenario ensemble
 used to evaluate candidate policies *during search* is constructed. The proposed design
 — **hazard filling** — selects realizations from a large candidate ensemble of short synthetic
 streamflow sequences so that the retained realizations cover a multi-dimensional **hazard
 space** (selection axes chosen among 21 hazard metrics computed on each sequence by a
-pre-stated rule, `docs/notes/methods/hazard_axis_selection.md`; adopted set [value]),
+pre-stated rule, `docs/notes/methods/scenario_design/hazard_axis_selection.md`; adopted set [value]),
 deliberately over-representing the severe corners
 where reservoir policies are decided. It is compared against the discipline's default,
 an independent and identically distributed sample from the same stochastic generator.
 Both designs' Pareto-approximate policies are re-evaluated on a common deeply
 uncertain re-evaluation ensemble, and re-evaluated robustness is the sole basis of comparison.
+
+## Two papers
+
+The work is reported in two papers that share one pipeline and every method setting except that the first also searches `ffmp_sync`
+(`../papers/README.md`). The **FFMP re-optimization paper**
+(`../papers/ffmp_reoptimization/`) works on the `historic` design: what requiring NYC
+and Montague to be curtailed together at every drought stage costs, relative to
+independent curtailment (`ffmp_sync` against `ffmp_async`), and whether that cost
+persists under deep uncertainty (`../papers/ffmp_reoptimization/scope.md`). The **scenario-design paper** (`../papers/scenario_design/`) takes up RQ2,
+the comparison of the three designs, and is the paper the current manuscript draft
+describes. This page states the method common to both and the experiment of the second.
 
 ## Research questions
 
@@ -73,7 +84,7 @@ search ensemble relative to their probability under the generator. This is the d
 distribution shift RQ2 tests. A rank-space variant (`hazard_filling_stationary_cdf`) is
 registered only as a non-campaign sensitivity.
 
-Full construction recipe: `notes/methods/scenario_design_methods.md`. Gap statement:
+Full construction recipe: `notes/methods/scenario_design/scenario_design_methods.md`. Gap statement:
 `notes/literature/scenario_design.md`. Nearest antecedents, each differentiated there:
 Cohen et al. 2021 (training-scenario properties → robustness, but problem-driven regret
 selection needing one perfect-foresight optimization per scenario), Bonham et al. 2024
@@ -113,7 +124,7 @@ Operational how-to: `workflow/README.md` and the step scripts `workflow/00–14_
 
 ## Objectives
 
-Eight active objectives (NYC delivery reliability + P99 deficit tail, Montague reliability + P99 deficit tail, Trenton P99 deficit tail, expected annual downstream flood exceedance (ft·days above NWS minor flood stage), NYC storage annual-minimum P01, NJ delivery reliability), computed by the two-layer annual-unit scheme (annual metric per realization × FFMP-year unit (Jun 1 – May 31, the FFMP operating year); a per-objective unit operator over the pooled unit-years) and documented in `notes/methods/objective_definitions.md`. **These annual-unit statistics are the study's single metric currency**: search pools all realizations' unit-years; robustness and regret recompute the same statistics per E_test state of the world. The annual-unit epsilons [0.025, 5.0, 0.025, 5.0, 5.0, 0.3, 5.0, 0.025] are the smallest practically significant differences per objective family, each at or above its calibration floor, with the reported cardinality set by the post-search re-filter (`notes/methods/epsilon_calibration_experiment.md`). The satisficing thresholds and the named criterion-set placements are provisional until the threshold diagnostic and the re-anchoring audit run on the 500-SOW production cube (`notes/methods/robustness_threshold_diagnostics.md`; `TODO.md`).
+Eight active objectives (NYC delivery reliability + P99 deficit tail, Montague reliability + P99 deficit tail, Trenton P99 deficit tail, expected annual downstream flood exceedance (ft·days above NWS minor flood stage), NYC storage annual-minimum P01, NJ delivery reliability), computed by the two-layer annual-unit scheme (annual metric per realization × FFMP-year unit (Jun 1 – May 31, the FFMP operating year); a per-objective unit operator over the pooled unit-years) and documented in `notes/methods/objective_definitions.md`. **These annual-unit statistics are the study's single metric currency**: search pools all realizations' unit-years; robustness and regret recompute the same statistics per E_test state of the world. The annual-unit epsilons [0.025, 5.0, 0.025, 5.0, 5.0, 0.3, 5.0, 0.025] are the smallest practically significant differences per objective family, each at or above its calibration floor, with the reported cardinality set by the post-search re-filter (`notes/methods/epsilon_calibration_experiment.md`). The satisficing thresholds and the named criterion-set placements are provisional until the threshold diagnostic and the re-anchoring audit run on the 500-SOW production cube (`notes/methods/robustness_threshold_diagnostics.md`; the two `../papers/*/TODO.md` files).
 
 ## Comparison controls
 
@@ -139,7 +150,7 @@ Eight active objectives (NYC delivery reliability + P99 deficit tail, Montague r
 - **Single comparison point**: cross-design metrics computed only on held-out
   re-evaluation.
 
-See `notes/methods/experimental_design.md`.
+See `notes/methods/scenario_design/experimental_design.md`.
 
 ## The re-evaluation ensemble (E_test)
 
@@ -227,14 +238,14 @@ N = 100 / 500k-NFE production search on 8 × 128, from which every campaign numb
 scales), the P = 10⁶ candidate ensembles for draws 0–1, and E_test with its presim pass.
 The current FFMP policy's E_test matrix and every step-06 baseline predate the
 time-dynamic NYC demand series and are re-simulated under it before the campaign
-(`TODO.md` §0). The hazard-filling selection has no tail-share
+(`../papers/ffmp_reoptimization/TODO.md` S2). The hazard-filling selection has no tail-share
 threshold; the minimum per-axis share above the pool P90 is reported as a property of
-the selector on the pool's joint geometry (`notes/methods/hazard_selector_diagnostics.md`).
+the selector on the pool's joint geometry (`notes/methods/scenario_design/hazard_selector_diagnostics.md`).
 
-**Not yet staged:** the per-SOW scaled NYC demand series of E_test (`TODO.md` §0), and
+**Not yet staged:** the per-SOW scaled NYC demand series of E_test (`../papers/ffmp_reoptimization/TODO.md` S2), and
 the N = 300 search ensembles (draws 0–1 of both matched designs, each with its
 per-realization NYC demand series from step 04) and their step-06 baselines
-(`TODO.md` §2).
+(`../papers/scenario_design/TODO.md` D1).
 
 **Decided:** the three designs above; a single stationary search population with deep
 uncertainty carried only in E_test; N = 300, L = 10 yr at equal NFE (the smallest ladder
@@ -280,7 +291,7 @@ run the one-node batched-search memory smoke; then seed 1 of every design, which
 the campaign. Re-run the satisficing-threshold diagnostic and the criteria re-anchoring
 audit on the production cubes and adopt final placements; re-run the regret-tolerance
 pass A on the current FFMP policy's cube (and pass B after the E_test re-evaluation). Tracked in
-`TODO.md`.
+the two `../papers/*/TODO.md` files.
 
 **Open decisions:** the satisficing criterion values and sweep-grid centre; whether and
 under which design the variable-resolution `ffmp_N` sweep runs on leftover SU (an SI
@@ -290,16 +301,18 @@ extension, not a manuscript research question).
 
 | Topic | Doc |
 |---|---|
-| Manuscript (authoritative method) | `manuscript/Amestoy_NYC_reoptimization_manuscript_draft.md` |
+| The two papers (manuscripts, figure plans, figures) | `../papers/README.md` |
+| Manuscript (authoritative method) | `../papers/scenario_design/manuscript.md` |
 | Research questions / contributions | `notes/research_questions.md`, `notes/research_contributions.md` |
-| Experimental design (controls, replication) | `notes/methods/experimental_design.md` |
+| Experimental design (controls, replication) | `notes/methods/scenario_design/experimental_design.md` |
 | Campaign at scale (N, draws, seeds, NFE, geometry, budget) | `notes/methods/campaign_design.md` |
-| Ensemble construction recipe | `notes/methods/scenario_design_methods.md` |
-| Hazard-selector diagnostics | `notes/methods/hazard_selector_diagnostics.md` |
+| Ensemble construction recipe | `notes/methods/scenario_design/scenario_design_methods.md` |
+| Hazard-selector diagnostics | `notes/methods/scenario_design/hazard_selector_diagnostics.md` |
 | Forcing-space parameterization (E_test) | `notes/methods/forcing_parameterization.md` |
 | Objective definitions | `notes/methods/objective_definitions.md` |
 | Epsilon calibration | `notes/methods/epsilon_calibration_experiment.md` |
 | Framing-convention diagnostics | `notes/methods/framing_convention_diagnostics.md` |
-| Terminology | `terminology.md`; code names in `notes/terminology.md` |
+| Terminology | `terminology.md`; code names in `notes/code_glossary.md` |
 | Literature hub + topic notes | `notes/literature/README.md`, `notes/literature/scenario_design.md` |
 | Workflow / HPC operation | `../workflow/README.md`, `../workflow/envs/README.md` |
+| HPC records (balance, measured costs, runtimes) | `hpc/ANVIL_NOTES.md`, `hpc/HOPPER_NOTES.md` |

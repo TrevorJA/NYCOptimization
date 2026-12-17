@@ -89,7 +89,7 @@ def _natural_front(res: rd.DesignResults) -> np.ndarray:
     slug = res.path.parents[1].name
     set_file = (config.OUTPUTS_DIR / res.design / slug / "sets"
                 / f"{slug}{SET_SUFFIX}.set")
-    _, obj = load_reference_set(set_file, get_n_vars("ffmp"),
+    _, obj = load_reference_set(set_file, get_n_vars("ffmp_async"),
                                 n_objs=len(res.raw.obj_names))
     signs = res.raw.direction_signs()          # +1 maximize, -1 minimize
     natural = obj * np.where(signs > 0, -1.0, 1.0)
@@ -101,7 +101,7 @@ def _natural_front(res: rd.DesignResults) -> np.ndarray:
 
 def _incumbent_search_vector(design: str, obj_names) -> np.ndarray:
     """The incumbent's scenario-matched search-objective vector (natural units)."""
-    df = pd.read_csv(config.baseline_objectives_csv("ffmp", design))
+    df = pd.read_csv(config.baseline_objectives_csv(design))
     return df.iloc[0].reindex(obj_names).to_numpy(dtype=float)
 
 

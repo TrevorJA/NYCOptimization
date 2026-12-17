@@ -43,7 +43,7 @@ MATCHED = ("monte_carlo", "hazard_filling_stationary")
 CONTROL = "historic"
 #: Re-eval tag of the cubes scored: the campaign preset unless overridden.
 REEVAL_TAG = os.environ.get("NYCOPT_REEVAL_ENSEMBLE_PRESET") or campaign_reeval_preset()
-FORMULATION_SLUG = "ffmp_obj8"
+FORMULATION_SLUG = "ffmp_async_obj8"
 
 OUT = sc.RTOL_TABLES_DIR
 BOOT_N = 2000

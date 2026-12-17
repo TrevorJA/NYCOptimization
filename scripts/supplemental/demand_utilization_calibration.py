@@ -10,9 +10,11 @@ regenerable):
     demand_utilization_calibration.csv     columns k, u (the table ``k_from_u`` inverts)
     demand_reference_uncapped_mgd.csv      columns datetime, aggregate (the reference series)
 
-Then renders the SI figure ``demand_utilization_calibration`` of
-``src/figures/registry.py`` (``u(k)`` and the implied monthly climatology at
-``u`` in {0.45, 0.7, 0.9, 1.0}). Seconds on a login node. No settings: every
+Then, when ``NYCOPT_PAPER`` selects a paper whose sequence holds it
+(``src/figures/``), renders the SI figure ``demand_utilization_calibration``
+(``u(k)`` and the implied monthly climatology at ``u`` in {0.45, 0.7, 0.9,
+1.0}) into that paper's folder; the E_test staging chain selects no paper and
+writes the tables only. Seconds on a login node. No settings: every
 constant lives in ``src/demand_utilization.py``.
 
 Usage:
@@ -66,14 +68,24 @@ def write_calibration() -> Path:
 
 
 def render_figure() -> None:
-    """Render the registered SI calibration figure from the persisted artifacts."""
+    """Render the registered SI calibration figure from the persisted artifacts.
+
+    Skipped with a message when ``NYCOPT_PAPER`` selects no paper.
+    """
+    import os
+
     from src.figures.registry import FigureContext, by_name
+    from src.papers import PAPER_ENV
     from src.plotting import style
 
-    spec = by_name("demand_utilization_calibration")
+    if not os.environ.get(PAPER_ENV, "").strip():
+        print(f"[demand-calibration] {PAPER_ENV} unset: figure not rendered "
+              f"(render it with workflow/14_results_figures.sh)")
+        return
     ctx = FigureContext()
+    spec = by_name(ctx.paper, "demand_utilization_calibration")
     style.apply_style()
-    out_stub = spec.out_dir() / spec.stem
+    out_stub = spec.out_dir(ctx.paper) / spec.stem
     spec.builder(ctx, out_stub, ctx.tables(spec.kind))
     print(f"[demand-calibration] figure -> {out_stub}.png")
 

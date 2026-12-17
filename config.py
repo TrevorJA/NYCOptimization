@@ -82,11 +82,10 @@ PROJECT_DIR = Path(__file__).parent
 OUTPUTS_DIR = PROJECT_DIR / "outputs"
 # All generated figures live under the outputs tree (regenerable, gitignored).
 FIGURES_DIR = OUTPUTS_DIR / "figures"
-# Manuscript-candidate and SI figure trees: the only figure locations at the
-# repo root, git-tracked, rendered at manuscript style (PNG + PDF). Everything
-# else lives under the gitignored outputs tree.
-MANUSCRIPT_FIG_DIR = PROJECT_DIR / "figures" / "manuscript"
-SI_FIG_DIR = PROJECT_DIR / "figures" / "si"
+# One folder per publication (src/papers.py): manuscript, supporting
+# information, figure plan, and the paper's main-text (git-tracked) and SI
+# (machine-local) figures. Every other figure lives under the outputs tree.
+PAPERS_DIR = PROJECT_DIR / "papers"
 
 # Borg shared libraries (user must compile and place here)
 BORG_DIR = PROJECT_DIR / "lib" / "borg"
@@ -176,8 +175,12 @@ def run_output_dir(scenario: str, moea_slug: str, artifact: str) -> Path:
     return p
 
 
-def baseline_objectives_csv(formulation: str = "ffmp",
-                            scenario: str = None) -> Path:
+#: Full-model run of the current FFMP policy on the historical record (step 06).
+#: The policy is the same in every formulation, so its outputs name none.
+BASELINE_HDF5 = OUTPUT_BASELINE_DIR / "ffmp_baseline.hdf5"
+
+
+def baseline_objectives_csv(scenario: str = None) -> Path:
     """Path of the baseline FFMP objective vector comparable to a scenario.
 
     A baseline vector is only comparable to a front evaluated on the SAME
@@ -186,19 +189,18 @@ def baseline_objectives_csv(formulation: str = "ffmp",
     design on its own search ensemble (step 06 ``--search-ensemble``).
     Consumers get "no file" — not a historic-record vector — when a scenario
     has not been scored yet. The historic single-trace HDF5 trace stays flat
-    at ``outputs/baseline/{formulation}_baseline.hdf5``.
+    at ``BASELINE_HDF5``.
 
     Args:
-        formulation: Problem formulation name.
         scenario: Scenario-design name; defaults to the active design.
 
     Returns:
-        ``outputs/baseline/{scenario}/{formulation}_baseline_objectives.csv``
+        ``outputs/baseline/{scenario}/ffmp_baseline_objectives.csv``
         (parent NOT created — this is a locator, not a writer).
     """
     if scenario is None:
         scenario = active_scenario_name()
-    return OUTPUT_BASELINE_DIR / scenario / f"{formulation}_baseline_objectives.csv"
+    return OUTPUT_BASELINE_DIR / scenario / "ffmp_baseline_objectives.csv"
 
 
 #: Per-run figure kinds routed to the stable results tree.
@@ -405,7 +407,7 @@ ENSEMBLE_MASTER_HAZARD_BLOCK = _parse_int_env("NYCOPT_ENSEMBLE_MASTER_HAZARD_BLO
 ENSEMBLE_MASTER_CHUNK_SIZE = _parse_int_env("NYCOPT_ENSEMBLE_MASTER_CHUNK_SIZE", 0)
 
 # Campaign hazard selection axes (m = 6), chosen via the nested-P saturation
-# diagnostic (docs/notes/methods/hazard_selector_diagnostics.md).
+# diagnostic (docs/notes/methods/scenario_design/hazard_selector_diagnostics.md).
 # drought_duration and flood_rise_rate stay in every hazard image but never
 # enter the snap distance.
 HAZARD_SELECTION_AXES = _parse_list_env("NYCOPT_HAZARD_SELECTION_AXES", [
@@ -494,12 +496,12 @@ FFMP_VR_N_SWEEP = _parse_int_list_env("NYCOPT_FFMP_VR_N", [8, 10, 12])
 ###############################################################################
 # Production Formulation Set
 ###############################################################################
-# Default formulation set: base FFMP + variable-resolution FFMP at each N
-# in FFMP_VR_N_SWEEP. Override via NYCOPT_FORMULATIONS or per-experiment
+# Default formulation set: the two curtailment formulations + variable-resolution
+# FFMP at each N in FFMP_VR_N_SWEEP. Override via NYCOPT_FORMULATIONS or per-experiment
 # env file under workflow/envs/.
 
 _DEFAULT_PRODUCTION_FORMULATIONS = (
-    ["ffmp"] + [f"ffmp_{n}" for n in FFMP_VR_N_SWEEP]
+    ["ffmp_async", "ffmp_sync"] + [f"ffmp_{n}" for n in FFMP_VR_N_SWEEP]
 )
 PRODUCTION_FORMULATIONS = _parse_list_env(
     "NYCOPT_FORMULATIONS", _DEFAULT_PRODUCTION_FORMULATIONS,
@@ -651,7 +653,9 @@ ACTIVE_MOEA_CONFIG = get_moea_config(NYCOPT_MOEA_CONFIG)
 # Design-scoped per-seed NFE (NYCOPT_MAX_EVALUATIONS_BY_SEED, comma-separated
 # per-island NFE for seeds 1, 2, ...): replaces the config's
 # max_evaluations_by_seed for the env file that sets it, so one design can run
-# a seed to a longer budget without changing the shared registry entry. The
+# a seed to a longer budget without changing the shared registry entry. Listing
+# more seeds than the config's n_seeds raises n_seeds, so the step-08 merge reads
+# every listed seed. The
 # reporting NFE (max_evaluations) is unchanged, so every budget must reach it
 # and land on a runtime snapshot for the equal-NFE extraction.
 _SEED_NFE_OVERRIDE = _parse_int_list_env("NYCOPT_MAX_EVALUATIONS_BY_SEED", [])
@@ -669,7 +673,8 @@ if _SEED_NFE_OVERRIDE:
                 f"NYCOPT_MAX_EVALUATIONS_BY_SEED entry {_nfe} is below the "
                 f"reporting NFE {_floor} per island")
     ACTIVE_MOEA_CONFIG = _dataclasses.replace(
-        ACTIVE_MOEA_CONFIG, max_evaluations_by_seed=tuple(_SEED_NFE_OVERRIDE))
+        ACTIVE_MOEA_CONFIG, max_evaluations_by_seed=tuple(_SEED_NFE_OVERRIDE),
+        n_seeds=max(ACTIVE_MOEA_CONFIG.n_seeds or 1, len(_SEED_NFE_OVERRIDE)))
 
 # Slug grammar: the MOEA-config name is appended to the moea slug for every
 # config except the production default, keeping production output paths clean
@@ -966,11 +971,13 @@ assert_search_test_seed_domains_disjoint(SEARCH_ENSEMBLE_SPEC, REEVAL_ENSEMBLE_S
 # Full output path: outputs/{scenario}/{moea_slug}/{artifact}/
 #
 # Examples (moea slug only):
-#   ffmp_obj8                    — FFMP, 8 objectives, production algo config
+#   ffmp_async_obj8              — asynchronous curtailment, 8 objectives,
+#                                  production algo config
+#   ffmp_sync_obj8               — synchronous curtailment
 #   ffmp_8_obj8                  — variable-resolution N=8, 8 objectives
-#   ffmp_obj8_smoke              — dev smoke algorithm config
-#   ffmp_obj8_pilot42            — ad-hoc tagged run (RUN_SLUG_TAG=pilot42)
-#   ffmp_obj8_sal                — salinity LSTM on (dormant; only if
+#   ffmp_async_obj8_smoke              — dev smoke algorithm config
+#   ffmp_async_obj8_pilot42            — ad-hoc tagged run (RUN_SLUG_TAG=pilot42)
+#   ffmp_async_obj8_sal                — salinity LSTM on (dormant; only if
 #                                  NYCOPT_SALINITY_ON=1 — not used in manuscript)
 #
 # `RUN_SLUG_TAG` env appends a free-form suffix; useful for one-off variants
@@ -996,7 +1003,7 @@ def derive_slug(formulation: str, *, custom_tag: str | None = None) -> str:
         keeping production paths clean while disambiguating dev variants.
 
     Args:
-        formulation: e.g. "ffmp", "ffmp_8".
+        formulation: e.g. "ffmp_async", "ffmp_8".
         custom_tag: appended after auto-derived components if non-empty.
             Falls back to the `RUN_SLUG_TAG` env var.
 
@@ -1044,7 +1051,7 @@ def derive_slug(formulation: str, *, custom_tag: str | None = None) -> str:
 # the equivalent NYCOPT_* knobs) to be set. Post-processing asks the opposite
 # question — "where did the campaign I am READING already write?" — and there
 # the same call is a trap: with no env file, ACTIVE_MOEA_CONFIG falls back to
-# the dev-smoke config and derive_slug() returns `ffmp_obj8_smoke`, which
+# the dev-smoke config and derive_slug() returns `ffmp_async_obj8_smoke`, which
 # either fails with a confusing missing-file error or, worse, silently scores
 # leftover smoke-scale results. results_slug() below is the resolver every
 # read-side entry point uses instead; it never guesses quietly.
@@ -1056,7 +1063,7 @@ RESULTS_SLUG_ENV = "NYCOPT_RESULTS_SLUG"
 #: Nominal campaign slug, used only where a resolution failure must not be
 #: fatal (e.g. the figure driver on a machine holding no campaign outputs, so
 #: each figure can SKIP with its own message instead of the pass dying).
-CAMPAIGN_RESULTS_SLUG = "ffmp_obj8"
+CAMPAIGN_RESULTS_SLUG = "ffmp_async_obj8"
 
 
 def slugs_carrying_reeval(reeval_tag: str) -> list[str]:

@@ -16,7 +16,7 @@
 #
 # Submit (from repo root):
 #   sbatch --dependency=afterok:<jobid> \
-#          --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env,NYCOPT_ETEST_VARIANT=kn \
+#          --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env,NYCOPT_ETEST_VARIANT=kn \
 #          workflow/supplemental/staging/etest_realized_utilization.sh
 #
 #SBATCH --job-name=etest_realized_u

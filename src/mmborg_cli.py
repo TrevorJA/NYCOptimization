@@ -29,7 +29,7 @@ def main():
     parser = argparse.ArgumentParser(description="Run MM Borg optimization")
     parser.add_argument("--seed", type=int, default=1,
                         help="Random seed (typically the SLURM array index).")
-    parser.add_argument("--formulation", type=str, default="ffmp",
+    parser.add_argument("--formulation", type=str, default="ffmp_async",
                         help="Formulation identifier (e.g. ffmp, ffmp_8).")
     parser.add_argument("--checkpoint", action="store_true")
     parser.add_argument("--restore", type=str, default=None,

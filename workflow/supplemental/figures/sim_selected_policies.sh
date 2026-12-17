@@ -7,8 +7,8 @@
 # directory into projects space first; runs are ~140 MB each). Re-run
 # explore_results afterwards to render figures 05/06 from these traces.
 #
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
-#       workflow/supplemental/figures/sim_selected_policies.sh --slug ffmp_obj8 [--rows ...] [--all-rules]
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
+#       workflow/supplemental/figures/sim_selected_policies.sh --slug ffmp_async_obj8 [--rows ...] [--all-rules]
 #
 #SBATCH --job-name=sim_selected
 #SBATCH --account=ees260021

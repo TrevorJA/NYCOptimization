@@ -139,7 +139,7 @@ class FilterResult:
                 f"({100.0 * self.n_accepted / max(1, self.n_total):.0f}%)")
 
 
-def filter_reference_set(set_file, formulation: str = "ffmp",
+def filter_reference_set(set_file, formulation: str = "ffmp_async",
                          floors: dict | None = None,
                          ceilings: dict | None = None) -> FilterResult:
     """Load a ``.set``/``.ref`` and screen it against stakeholder floors.

@@ -1,7 +1,7 @@
 """ensemble_size_library_run.py - Layer B library build for the ensemble-size diagnostics.
 
 Builds and persists the per-realization annual-unit LIBRARY of
-``docs/notes/methods/ensemble_size_diagnostics.md`` §2: every policy of the
+``docs/notes/methods/scenario_design/ensemble_size_diagnostics.md`` §2: every policy of the
 fixed set (``tables/policies.csv``) evaluated once on every unique realization
 the Layer-B replicates need, with the stage-(i) annual metrics kept per
 (realization, unit-year) so any (design, N, replicate) ensemble's objective

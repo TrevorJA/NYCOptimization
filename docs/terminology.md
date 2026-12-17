@@ -9,7 +9,7 @@ stochastic-exploratory manuscript, cited as "sibling manuscript"), or the Reed-g
 methods literature (verbatim usage verified against the full texts of Quinn et al.,
 2017; Zatarain Salazar et al., 2017; Trindade et al., 2017; Hadjimichael et al., 2020;
 Hadka and Reed, 2015; Gold et al., 2023; all in Zotero collection `ISYGLK35`). Acronym
-discipline follows `docs/manuscript/acronyms.md` (each acronym defined exactly once at
+discipline follows `docs/acronyms.md` (each acronym defined exactly once at
 first use). The literature claims that motivate the study are collected, with verified
 summaries, in `docs/study_motivation.md`.
 
@@ -119,7 +119,7 @@ Status legend
 | Adopted | **hazard characteristics** | The quantified hazard properties of one realization (its hazard metric values). "Properties of specific streamflow sequences", never "properties of the hydrology" (Trev, 2026-09-02). Replaces "hazard coordinates" everywhere. |
 | Adopted | **water system outcomes** | The objective values a policy attains under a realization, which require simulation of the water system. Never "impacts" (Trev, 2026-09-02). |
 | Adopted | **hazard space** | The multi-dimensional space with the six selection axes as dimensions, in which each realization occupies a position given by its hazard characteristics. |
-| Adopted | **diversity / range / coverage** | The HF design's goal vocabulary, defined at first use and reused thereafter. **Diversity**: variety among the hazard characteristics of the ensemble members, so that redundant streamflow hazard conditions are not repeatedly evaluated during the search. **Range**: the span of each hazard characteristic from benign conditions to droughts and floods more extreme than any observed event. **Coverage**: uniform filling of the hazard space, per axis and jointly. Contrast stated precisely: the stationary generator produces marginal and joint hazard distributions reflective of the historical record, so the MC ensemble concentrates near the central mass of the joint hazard distribution, whereas the HF design seeks uniform coverage across the hazard space (Trev, 2026-09-02). Each term has one defining metric (the rows below; `docs/notes/methods/hf_design_metrics.md`), and coverage is measured on every constructed ensemble rather than claimed. |
+| Adopted | **diversity / range / coverage** | The HF design's goal vocabulary, defined at first use and reused thereafter. **Diversity**: variety among the hazard characteristics of the ensemble members, so that redundant streamflow hazard conditions are not repeatedly evaluated during the search. **Range**: the span of each hazard characteristic from benign conditions to droughts and floods more extreme than any observed event. **Coverage**: uniform filling of the hazard space, per axis and jointly. Contrast stated precisely: the stationary generator produces marginal and joint hazard distributions reflective of the historical record, so the MC ensemble concentrates near the central mass of the joint hazard distribution, whereas the HF design seeks uniform coverage across the hazard space (Trev, 2026-09-02). Each term has one defining metric (the rows below; `docs/notes/methods/scenario_design/hf_design_metrics.md`), and coverage is measured on every constructed ensemble rather than claimed. |
 | Adopted | **target displacement** | The Euclidean distance, in the scaled hazard space, from each target hazard characteristic to the realization assigned to it. Reported for the sequential rule of the construction and for the exact minimum-total-displacement assignment (Kuhn, 1955), whose gap measures what the sequential rule costs. Never "snap distance" or "assignment distance" in prose. |
 | Adopted | **minimax distance** | The coverage metric of the HF design, the largest distance from any candidate realization to its nearest ensemble member in the scaled hazard space (Johnson et al., 1990; Pronzato and Müller, 2012). Always relative to the candidate ensemble, never to the unit cube, so that a correlated candidate ensemble is not penalized for regions it cannot reach. |
 | Adopted | **Kolmogorov–Smirnov distance** | The per-axis coverage statistic, the largest deviation of an ensemble marginal's empirical distribution from the uniform distribution on the scaled axis, which is the one-dimensional star discrepancy (Pronzato and Müller, 2012). Spelled out in prose, never abbreviated. The same statistic against the candidate ensemble's marginal states the marginal departure from the generator. |
@@ -209,7 +209,7 @@ Status legend
 | Adopted | Fractions on 0 to 1 scales unless expressly in percentage points. |
 | Adopted | Parallel computing language limited to nodes, cores, islands, and service units; no code-level identifiers in text or figures. |
 | Adopted | Figure references: "Figure 5" whole figure, "Figures 5a–5c" panel sets, "Figure 5a" single panel. |
-| Adopted | Acronyms per `docs/manuscript/acronyms.md`: defined exactly once at first use, never redefined, never opening a sentence. |
+| Adopted | Acronyms per `docs/acronyms.md`: defined exactly once at first use, never redefined, never opening a sentence. |
 | Adopted | Units: MGD and cfs as the FFMP writes them, defined at first use. |
 
 ## G. Style reservations (cross-cutting)

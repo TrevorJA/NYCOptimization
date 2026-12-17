@@ -6,7 +6,7 @@ defaults to "fixed".
 The operational table (DRBC section 2.5.3) has Trenton 2 seasons x 4 RM bands,
 Montague 3 seasons x 4 RM bands, 3 RM-band thresholds and 1 activation drought
 level. `salt_front_dv_specs` emits, in the schema of
-`ffmp.py::FFMP_FORMULATION["decision_variables"]`:
+`"decision_variables"` in `ffmp.py`:
 
     "fixed"                 -> 0 DVs
     "multipliers"           -> 11 DVs: every cell whose default is not 1.0
@@ -167,7 +167,7 @@ def salt_front_dv_specs(
     """Build the salt-front DV registry for the requested mode.
 
     Returns an OrderedDict matching the schema of
-    `ffmp.FFMP_FORMULATION['decision_variables']`. Empty dict for "fixed".
+    a formulation's `"decision_variables"`. Empty dict for "fixed".
 
     Args:
         mode: one of "fixed", "multipliers", "multipliers_with_gate", "full".

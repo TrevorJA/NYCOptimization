@@ -6,8 +6,8 @@ Three buckets, by purpose:
   ensemble generation / selection / prep, baseline, test-ensemble generation,
   chunked re-evaluation and merge, design comparison, scenario discovery,
   runtime-archive extraction (`extract_runtime_archive.py`), and figure
-  rendering (`figures.py` over `src/figures/registry.py`). These compose the
-  manuscript-relevant pipeline.
+  rendering (`figures.py` over each paper's sequence in `src/figures/`).
+  These compose the pipeline both papers share (`papers/README.md`).
 
 - **`supplemental/`** — Manuscript-relevant but not part of the linear
   pipeline: the E_test demand-utilization axis

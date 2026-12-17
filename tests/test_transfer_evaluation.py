@@ -299,11 +299,11 @@ def test_moea_set_file_has_the_v5_header_and_terminator(tmp_path):
     tev = _tev()
     dvs = np.arange(8, dtype=float).reshape(2, 4)
     objs = np.array([[-0.9, 12.0], [-0.5, 40.0]])
-    path = tev.write_moea_set_file(tmp_path / "x.set", dvs, objs, "drb_ffmp")
+    path = tev.write_moea_set_file(tmp_path / "x.set", dvs, objs, "drb_ffmp_async")
 
     lines = path.read_text().splitlines()
     assert lines[0] == "# Version=5"
-    assert "# Problem=drb_ffmp" in lines
+    assert "# Problem=drb_ffmp_async" in lines
     assert "# NumberOfVariables=4" in lines
     assert "# NumberOfObjectives=2" in lines
     assert "# NumberOfConstraints=0" in lines
@@ -319,7 +319,7 @@ def test_moea_set_file_round_trips_through_the_project_reader(tmp_path):
     rng = np.random.default_rng(20260911)
     dvs = rng.random((5, 4))
     objs = rng.random((5, 2))
-    path = tev.write_moea_set_file(tmp_path / "y.set", dvs, objs, "drb_ffmp")
+    path = tev.write_moea_set_file(tmp_path / "y.set", dvs, objs, "drb_ffmp_async")
 
     back_dv, back_obj = load_reference_set(path, n_vars=4, n_objs=2)
     assert np.array_equal(back_dv, dvs)
@@ -330,7 +330,7 @@ def test_moea_set_file_rejects_row_mismatch(tmp_path):
     tev = _tev()
     with pytest.raises(ValueError, match="row mismatch"):
         tev.write_moea_set_file(tmp_path / "z.set", np.zeros((2, 4)),
-                                np.zeros((3, 2)), "drb_ffmp")
+                                np.zeros((3, 2)), "drb_ffmp_async")
 
 
 def test_unit_stem_is_stable_and_zero_padded(tmp_path):

@@ -22,11 +22,11 @@ Model mode:
     for the final baseline result.
 
 Usage:
-    python scripts/main/run_baseline.py [--formulation ffmp] [--use-trimmed] [--test-inmemory]
+    python scripts/main/run_baseline.py [--formulation ffmp_async] [--use-trimmed] [--test-inmemory]
 
 Outputs:
-    outputs/baseline/{formulation}_baseline.hdf5
-    outputs/baseline/{scenario}/{formulation}_baseline_objectives.csv
+    outputs/baseline/ffmp_baseline.hdf5
+    outputs/baseline/{scenario}/ffmp_baseline_objectives.csv
         (--search-ensemble: the same policy scored on an ensemble scenario's
         search ensemble — the vector comparable to that scenario's fronts)
 """
@@ -40,12 +40,12 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_DIR))
 
-from config import OUTPUTS_DIR, get_objective_set
+from config import BASELINE_HDF5, get_objective_set
 from src.formulations import get_baseline_values, get_var_names
 from src.simulation import dvs_to_config, run_simulation_to_disk, run_simulation_inmemory
 
 
-def run_baseline(formulation: str = "ffmp", use_trimmed: bool = False):
+def run_baseline(formulation: str = "ffmp_async", use_trimmed: bool = False):
     """Run baseline simulation with full model and compute objectives.
 
     Args:
@@ -57,8 +57,7 @@ def run_baseline(formulation: str = "ffmp", use_trimmed: bool = False):
         Tuple of (data dict, objectives list).
     """
     _ACTIVE_OBJS = get_objective_set()
-    baseline_dir = OUTPUTS_DIR / "baseline"
-    baseline_dir.mkdir(parents=True, exist_ok=True)
+    BASELINE_HDF5.parent.mkdir(parents=True, exist_ok=True)
 
     dv_values = get_baseline_values(formulation)
     var_names = get_var_names(formulation)
@@ -70,7 +69,7 @@ def run_baseline(formulation: str = "ffmp", use_trimmed: bool = False):
 
     config = dvs_to_config(dv_values, formulation)
 
-    output_file = baseline_dir / f"{formulation}_baseline.hdf5"
+    output_file = BASELINE_HDF5
     print(f"\n--- Running simulation ({model_mode} model) ---")
     t0 = time.perf_counter()
     data = run_simulation_to_disk(config, output_file, use_trimmed=use_trimmed)
@@ -90,7 +89,7 @@ def run_baseline(formulation: str = "ffmp", use_trimmed: bool = False):
     from config import baseline_objectives_csv
 
     obj_df = pd.DataFrame([obj_values], columns=obj_names)
-    obj_csv = baseline_objectives_csv(formulation, "historic")
+    obj_csv = baseline_objectives_csv("historic")
     obj_csv.parent.mkdir(parents=True, exist_ok=True)
     obj_df.to_csv(obj_csv, index=False)
     print(f"\n  Objectives saved: {obj_csv}")
@@ -98,7 +97,7 @@ def run_baseline(formulation: str = "ffmp", use_trimmed: bool = False):
     return data, obj_values
 
 
-def run_baseline_reeval(formulation: str = "ffmp", seed=None):
+def run_baseline_reeval(formulation: str = "ffmp_async", seed=None):
     """Run the default policy through the re-eval ensemble; persist its raw matrix.
 
     Provides the incumbent's per-SOW objective matrix for the incumbent-relative
@@ -140,7 +139,7 @@ def run_baseline_reeval(formulation: str = "ffmp", seed=None):
     return raw_path
 
 
-def run_baseline_search_ensemble(formulation: str = "ffmp"):
+def run_baseline_search_ensemble(formulation: str = "ffmp_async"):
     """Score the default FFMP policy on the active scenario's search ensemble.
 
     Runs the baseline DV vector through ``src.simulation.evaluate`` — the
@@ -190,7 +189,7 @@ def run_baseline_search_ensemble(formulation: str = "ffmp"):
     for name, val in zip(obj_names, natural):
         print(f"  {name} = {val:.6f}")
 
-    obj_csv = baseline_objectives_csv(formulation, scenario)
+    obj_csv = baseline_objectives_csv(scenario)
     obj_csv.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame([natural], columns=obj_names).to_csv(obj_csv, index=False)
     meta = {
@@ -208,7 +207,7 @@ def run_baseline_search_ensemble(formulation: str = "ffmp"):
     return natural, obj_csv
 
 
-def run_inmemory_test(formulation: str = "ffmp", use_trimmed: bool = False):
+def run_inmemory_test(formulation: str = "ffmp_async", use_trimmed: bool = False):
     """Test the in-memory simulation path against the disk-based result.
 
     Useful for verifying that the in-memory extraction in simulation.py
@@ -248,7 +247,7 @@ def run_inmemory_test(formulation: str = "ffmp", use_trimmed: bool = False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run baseline FFMP evaluation")
-    parser.add_argument("--formulation", type=str, default="ffmp")
+    parser.add_argument("--formulation", type=str, default="ffmp_async")
     parser.add_argument(
         "--use-trimmed", action="store_true",
         help="Use trimmed model (requires presim data). Default: full model."

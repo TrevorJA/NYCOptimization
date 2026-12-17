@@ -2,7 +2,7 @@
 #
 # Sourced by workflow/cluster.sh; never run directly. Assignments use
 # ${VAR=default}, so a value already set in the environment wins. Facts and
-# measurements behind these values: HOPPER_NOTES.md.
+# measurements behind these values: docs/hpc/HOPPER_NOTES.md.
 #
 # Hopper has one partition and two node classes whose core counts differ, so a
 # submission targets ONE class:

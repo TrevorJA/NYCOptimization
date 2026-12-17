@@ -17,9 +17,9 @@
 # NYCOPT_ENSEMBLE_FORCE=1 to overwrite an already-staged slug.
 #
 # Submit (from repo root):
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_monte_carlo_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_monte_carlo_production.env \
 #          --array=0-1 workflow/02_generate_ensemble.sh
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_hazard_filling_stationary_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_hazard_filling_stationary_production.env \
 #          --array=0-1 workflow/02_generate_ensemble.sh
 #
 # Output: outputs/synthetic_ensembles/{slug}/ per draw (search ensemble, or

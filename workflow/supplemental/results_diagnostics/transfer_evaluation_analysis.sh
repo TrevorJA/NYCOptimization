@@ -11,7 +11,7 @@
 #SBATCH --error=logs/transfer_evaluation_analysis_%j.err
 
 # Transfer evaluation, stage 3: merge, analyze, figures
-# (docs/notes/methods/transfer_evaluation.md). Zero simulation.
+# (docs/notes/methods/scenario_design/transfer_evaluation.md). Zero simulation.
 #
 # MERGE reassembles the per-unit artifacts into per-cell objective matrices and
 # per-realization annual-unit tables, and verifies that recomposing objectives

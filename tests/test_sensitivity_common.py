@@ -14,14 +14,14 @@ def test_sample_lhs_dvs_shape_bounds_and_reproducibility():
     """LHS sample has the right shape, lies within bounds, and is seed-stable."""
     from src.formulations import get_bounds
 
-    lows, highs = get_bounds("ffmp")
+    lows, highs = get_bounds("ffmp_async")
     n = 16
-    a = sample_lhs_dvs("ffmp", seed=123, n_samples=n)
+    a = sample_lhs_dvs("ffmp_async", seed=123, n_samples=n)
     assert a.shape == (n, len(lows))
     assert np.all(a >= np.asarray(lows) - 1e-9)
     assert np.all(a <= np.asarray(highs) + 1e-9)
     # Same seed -> identical sample.
-    b = sample_lhs_dvs("ffmp", seed=123, n_samples=n)
+    b = sample_lhs_dvs("ffmp_async", seed=123, n_samples=n)
     assert np.allclose(a, b)
 
 

@@ -10,7 +10,7 @@ the `kn_50yr_n5` fixture at k = 1 before and after; a third run with NYC demand 
 constant at its 800 MGD allocation is simulated the same way as a reference for the
 storage figures and the outcome tables only. Settings: `supplemental_config.py`
 `DCV_*`. Tables under `outputs/supplemental/demand_covariate/tables/`, figures
-(`figures.py`) under `.../figures/`. Terminology per `docs/notes/terminology.md`.*
+(`figures.py`) under `.../figures/`. Terminology per `docs/notes/code_glossary.md`.*
 
 ---
 

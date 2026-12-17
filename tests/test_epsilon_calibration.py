@@ -42,19 +42,19 @@ from src.simulation import compute_constraint_violations
 ###############################################################################
 
 def test_sample_feasible_dvs_returns_feasible_in_bounds():
-    dvs, info = sample_feasible_dvs("ffmp", seed=123, n_samples=4)
-    lows, highs = get_bounds("ffmp")
+    dvs, info = sample_feasible_dvs("ffmp_async", seed=123, n_samples=4)
+    lows, highs = get_bounds("ffmp_async")
     assert dvs.shape == (4, len(lows))
     assert (dvs >= lows).all() and (dvs <= highs).all()
     for dv in dvs:
-        assert compute_constraint_violations(dv, "ffmp") == [0.0]
+        assert compute_constraint_violations(dv, "ffmp_async") == [0.0]
     assert info["n_draws"] >= 4
     assert 0.0 < info["acceptance_rate"] <= 1.0
 
 
 def test_sample_feasible_dvs_is_deterministic():
-    a, info_a = sample_feasible_dvs("ffmp", seed=7, n_samples=3)
-    b, info_b = sample_feasible_dvs("ffmp", seed=7, n_samples=3)
+    a, info_a = sample_feasible_dvs("ffmp_async", seed=7, n_samples=3)
+    b, info_b = sample_feasible_dvs("ffmp_async", seed=7, n_samples=3)
     np.testing.assert_array_equal(a, b)
     assert info_a == info_b
 
@@ -63,7 +63,7 @@ def test_sample_feasible_dvs_draw_cap_raises():
     with pytest.raises(RuntimeError, match="feasible"):
         # A cap of one small chunk cannot yield 1000 feasible vectors at ~1%
         # acceptance.
-        sample_feasible_dvs("ffmp", seed=1, n_samples=1000,
+        sample_feasible_dvs("ffmp_async", seed=1, n_samples=1000,
                             chunk=512, max_draws=512)
 
 

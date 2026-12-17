@@ -13,7 +13,7 @@
 # Ensemble-size diagnostics, stage 4: statistics, the pre-registered decision
 # table (N_min per design, N_common), n_eff, the epsilon-cube cross-check, the
 # NFE-asymptote reading from the existing runtime archives, cost pricing, and
-# every figure (docs/notes/methods/ensemble_size_diagnostics.md §§4.3, 6).
+# every figure (docs/notes/methods/scenario_design/ensemble_size_diagnostics.md §§4.3, 6).
 # Pure post-processing of the Layer-A tables and the Layer-B library; zero
 # simulation. Layer-B outputs are skipped with a message when the library is
 # absent, so the Layer-A figures can be regenerated at any time.

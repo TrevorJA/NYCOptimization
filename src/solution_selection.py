@@ -492,7 +492,7 @@ def pairwise_distances(points: np.ndarray) -> np.ndarray:
 # Convenience loader
 ###############################################################################
 
-def load_natural_front(set_file, formulation: str = "ffmp") -> tuple:
+def load_natural_front(set_file, formulation: str = "ffmp_async") -> tuple:
     """Load a ``.set``/``.ref`` and return its objectives in natural units.
 
     Thin wrapper over ``src.load.reference_set.load_reference_set`` that also

@@ -38,7 +38,7 @@ from src.policy_simulation import default_run_dir, load_policy_runs
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--scenario", default="historic")
-    ap.add_argument("--slug", default="ffmp_obj8")
+    ap.add_argument("--slug", default="ffmp_async_obj8")
     ap.add_argument("--tag", default="selected_policies",
                     help="policy-set tag under .../timeseries/")
     ap.add_argument("--run-dir", default=None,

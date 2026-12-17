@@ -7,6 +7,7 @@
 #   (sourcing this file)                  loads the cluster profile (workflow/cluster.sh)
 #   nycopt_setup_env                      every script
 #   nycopt_source_env_file required|optional
+#   nycopt_resolve_formulation [fallback] steps that act on one formulation
 #   nycopt_pin_threads                    MPI / simulation steps
 #   nycopt_full_threads                   single-process steps (full BLAS)
 #   nycopt_read_run_identity              MM-Borg only; needs FORMULATION, SEED
@@ -14,6 +15,7 @@
 #   nycopt_check_memory                   MM-Borg only; node RSS vs safety line
 #   nycopt_write_manifest                 MM-Borg only
 #   nycopt_preflight_mmborg               MM-Borg only
+#   nycopt_require_paper                  figure steps 13/14; needs NYCOPT_PAPER
 #   nycopt_run_figure_studies             SI figure drivers
 #   nycopt_login_python                   login-node submit helpers only
 #
@@ -132,6 +134,46 @@ nycopt_source_env_file() {
         export NYCOPT_CLUSTER="${_cluster}"
     fi
     echo "[_common] sourced env file: ${NYCOPT_ENV_FILE} (cluster: ${NYCOPT_CLUSTER})"
+}
+
+# Set and export FORMULATION. An explicit FORMULATION must be one the env file
+# lists in NYCOPT_FORMULATIONS; when it is unset, the env file's single entry is
+# used. $1 = fallback where no env file is required. Call after
+# nycopt_source_env_file.
+nycopt_resolve_formulation() {
+    local listed="${NYCOPT_FORMULATIONS:-}"
+    if [[ -z "${FORMULATION:-}" ]]; then
+        if [[ -n "${listed}" && "${listed}" != *,* ]]; then
+            FORMULATION="${listed}"
+        elif [[ -z "${listed}" && -n "${1:-}" ]]; then
+            FORMULATION="$1"
+        else
+            echo "ERROR: FORMULATION is unset and the env file does not name exactly" \
+                 "one (NYCOPT_FORMULATIONS='${listed}'). Pass FORMULATION=<name>." >&2
+            exit 2
+        fi
+    elif [[ -n "${listed}" && ",${listed}," != *",${FORMULATION},"* ]]; then
+        echo "ERROR: FORMULATION=${FORMULATION} is not in the env file's" \
+             "NYCOPT_FORMULATIONS='${listed}'." >&2
+        exit 2
+    fi
+    export FORMULATION
+}
+
+# Abort unless NYCOPT_PAPER names a registered paper (src/papers.py). The
+# figure steps render one paper's sequence into papers/{paper}/figures/, and
+# there is no default paper. Call after nycopt_setup_env.
+nycopt_require_paper() {
+    if ! python3 -c 'from src.papers import get_paper; get_paper()' 2>/dev/null; then
+        {
+            echo "ERROR: NYCOPT_PAPER is unset or names no registered paper."
+            echo "This step renders one paper's figure sequence. Submit with:"
+            echo "  sbatch --export=ALL,NYCOPT_PAPER=<paper> ..."
+            python3 -c 'from src.papers import PAPERS; print("Registered papers:", ", ".join(PAPERS))'
+        } >&2
+        exit 2
+    fi
+    echo "[_common] paper: ${NYCOPT_PAPER}"
 }
 
 # Pin BLAS/OpenMP to one thread per rank (prevents contention across MPI

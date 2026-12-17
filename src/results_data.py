@@ -55,7 +55,7 @@ class DesignResults:
 
 def load_design_results(
     reeval_tag: str,
-    slug: str = "ffmp_obj8",
+    slug: str = "ffmp_async_obj8",
     designs: Sequence[str] = DESIGN_ORDER,
     outputs_root: Optional[Path] = None,
 ) -> dict[str, DesignResults]:
@@ -87,7 +87,7 @@ def load_design_results(
     return out
 
 
-def load_threshold_snapshot(reeval_tag: str, slug: str = "ffmp_obj8",
+def load_threshold_snapshot(reeval_tag: str, slug: str = "ffmp_async_obj8",
                             designs: Sequence[str] = DESIGN_ORDER,
                             outputs_root: Optional[Path] = None) -> tuple:
     """The adopted objective order + threshold/kind snapshot, WITHOUT the cube.

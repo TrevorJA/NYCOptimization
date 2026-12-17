@@ -131,7 +131,7 @@ def plot_seed_parallel_axes(
     # simply has no file and gets no line — never the historic values.
     baseline_raw = None
     if baseline_csv is None:
-        baseline_csv = baseline_objectives_csv(formulation, scenario)
+        baseline_csv = baseline_objectives_csv(scenario)
     if baseline_csv.exists():
         header, values = baseline_csv.read_text().splitlines()[:2]
         vals = dict(zip(header.split(","), map(float, values.split(","))))

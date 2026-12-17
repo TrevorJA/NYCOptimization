@@ -29,7 +29,7 @@ one failure never blocks the others. Figures 1 (a-d) and 2 also work after step
 
 Usage (from repo root, venv active):
   python3 -m scripts.main.plot_run_results \
-      --slug ffmp_obj8 --scenario historic \
+      --slug ffmp_async_obj8 --scenario historic \
       --preset etest_kn_50yr_n12500 --formulation ffmp
 """
 from __future__ import annotations
@@ -75,7 +75,7 @@ def _load_baseline_vec(formulation, obj_names, scenario):
     ``--search-ensemble``), never the flat historic record. An unscored
     scenario yields None and the panels omit the overlay.
     """
-    bcsv = baseline_objectives_csv(formulation, scenario)
+    bcsv = baseline_objectives_csv(scenario)
     if not bcsv.exists():
         print(f"[baseline] not scored for scenario '{scenario}' ({bcsv}); "
               "omitting baseline overlay")
@@ -273,7 +273,7 @@ def fig_scenario_discovery(reeval_dir, preset, most_robust_id, out_dir):
 # --------------------------------------------------------------------------- #
 # Fig 6: operating rules of representative policies
 # --------------------------------------------------------------------------- #
-def fig_operating_rules(filt, examples, out_dir, formulation="ffmp"):
+def fig_operating_rules(filt, examples, out_dir, formulation="ffmp_async"):
     """One operating-rules panel figure per representative policy."""
     from src.plotting.policy_rules import plot_policy_rules
     for sel in examples:
@@ -334,7 +334,7 @@ def main():
     ap.add_argument("--slug", default="ffmp_obj8_mm_moderate")
     ap.add_argument("--scenario", default="historic")
     ap.add_argument("--preset", default="etest_kn_10yr_n200")
-    ap.add_argument("--formulation", default="ffmp")
+    ap.add_argument("--formulation", default="ffmp_async")
     args = ap.parse_args()
 
     run_dir = _run_dir(args.scenario, args.slug)

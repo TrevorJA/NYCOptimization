@@ -25,7 +25,7 @@ conservative INFLATE_SEED factor, stays at or below MAX_FRONT_SIZE
 Usage (from repo root, venv; submit via
 workflow/supplemental/results_diagnostics/epsilon_ensemble_refilter.sh):
     python3 scripts/supplemental/epsilon_ensemble_refilter.py \
-        --slug ffmp_obj8 --scenarios historic monte_carlo \
+        --slug ffmp_async_obj8 --scenarios historic monte_carlo \
         hazard_filling_stationary
 """
 
@@ -450,7 +450,7 @@ def size_figure(all_results: dict, out_png: Path,
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--slug", default="ffmp_obj8")
+    ap.add_argument("--slug", default="ffmp_async_obj8")
     ap.add_argument("--scenarios", nargs="+",
                     default=["historic", "monte_carlo",
                              "hazard_filling_stationary"])
@@ -466,7 +466,7 @@ def main():
     names = get_obj_names()
     directions = np.array(get_obj_directions())
     eps_adopted = np.array(get_epsilons(), dtype=float)
-    n_vars = get_n_vars("ffmp")
+    n_vars = get_n_vars("ffmp_async")
     n_objs = get_n_objs()
     root = scfg.EPSREF_OUTPUT_ROOT
 

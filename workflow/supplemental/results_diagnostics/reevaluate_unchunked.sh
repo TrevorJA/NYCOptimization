@@ -13,7 +13,7 @@
 #                                  explicit so cross-design comparability is a
 #                                  recorded choice, never a silent default
 #   NYCOPT_REEVAL_MODE             single | mpi (from env file; default single)
-#   FORMULATION                    identifier, default ffmp
+#   FORMULATION                    identifier, default: the env file's
 #   DRAW                           optional, default 0 — ensemble draw of the
 #                                  searched run (selects the "_d{k}" slug for
 #                                  k>0, like step 07)
@@ -25,11 +25,11 @@
 #                                  (auto-detected under reeval/{tag}/baseline)
 #
 # Submit (from repo root):
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env,NYCOPT_REEVAL_ENSEMBLE_PRESET=etest_kn_50yr_n12500,NYCOPT_REEVAL_SCORE=1 \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env,NYCOPT_REEVAL_ENSEMBLE_PRESET=etest_kn_50yr_n12500,NYCOPT_REEVAL_SCORE=1 \
 #          workflow/supplemental/results_diagnostics/reevaluate_unchunked.sh
 #
 # Local / single-node (no SLURM allocation needed):
-#   NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+#   NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
 #   NYCOPT_REEVAL_ENSEMBLE_PRESET=etest_kn_50yr_n12500 NYCOPT_REEVAL_MODE=single \
 #   bash workflow/supplemental/results_diagnostics/reevaluate_unchunked.sh
 #
@@ -53,13 +53,13 @@ set -euo pipefail
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/workflow/_common.sh"
 nycopt_setup_env
 nycopt_source_env_file required
+nycopt_resolve_formulation
 # Ensemble-draw identifier (same contract as step 07): selects which searched
 # run's outputs to re-evaluate — the slug gains "_d{k}" for k>0.
 export NYCOPT_ENSEMBLE_DRAW="${DRAW:-${NYCOPT_ENSEMBLE_DRAW:-0}}"
 nycopt_pin_threads
 
 : "${NYCOPT_REEVAL_ENSEMBLE_PRESET:?set the common held-out re-eval ensemble explicitly, e.g. etest_kn_50yr_n12500}"
-FORMULATION="${FORMULATION:-ffmp}"
 MAX_SOLUTIONS="${MAX_SOLUTIONS:-0}"
 SEED="${SEED:-}"
 MODE="${NYCOPT_REEVAL_MODE:-single}"

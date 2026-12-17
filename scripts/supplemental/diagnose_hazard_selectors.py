@@ -2,7 +2,7 @@
 
 Supplemental (SI) experiment characterizing the hazard-filling selection
 machinery on a staged candidate pool at the selection level (no simulation);
-design and findings in ``docs/notes/methods/hazard_selector_diagnostics.md``.
+design and findings in ``docs/notes/methods/scenario_design/hazard_selector_diagnostics.md``.
 
 The axis set under test is the campaign selection set
 (``config.HAZARD_SELECTION_AXES``), screened on the pool image; the candidate

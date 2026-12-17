@@ -56,7 +56,7 @@ def make_borg_objective(formulation_name: str):
     the ctypes boundary.
 
     Args:
-        formulation_name: Problem formulation name ("ffmp" / "ffmp_N").
+        formulation_name: Problem formulation name ("ffmp_async" / "ffmp_N").
 
     Returns:
         Callable ``(vars, NFE) -> (objectives, constraints)`` with

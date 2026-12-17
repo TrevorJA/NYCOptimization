@@ -1,7 +1,7 @@
 #!/bin/bash
 # Hazard-axis selection on the production candidate pools
 # (hazard_axis_selection_run.py then hazard_axis_selection_figures.py; design,
-# decision rule and findings in docs/notes/methods/hazard_axis_selection.md).
+# decision rule and findings in docs/notes/methods/scenario_design/hazard_axis_selection.md).
 # Selection-level only: reads statpool_10yr_n{P}_d{0,1}/hazard_image.npz, no
 # simulation. Both draws run in one task; the worker count follows the CPUs.
 #

@@ -171,7 +171,7 @@ def test_reeval_raw_meta_carries_sow_demand_utilization(tmp_path, monkeypatch, w
     obj = SimpleNamespace(name="A", sat_threshold=0.9, sat_kind="ge",
                           direction="maximize", unit_operator=object())
     monkeypatch.setattr(rc, "resolve_reeval", lambda *a, **k: ([obj], spec, True))
-    meta = rc.reeval_raw_meta("ffmp", 1)
+    meta = rc.reeval_raw_meta("ffmp_async", 1)
     assert meta["sow_labels"] == list(range(6))
     if with_u:
         assert meta["sow_demand_utilization"] == {
@@ -186,7 +186,7 @@ def test_reeval_raw_meta_carries_sow_demand_utilization(tmp_path, monkeypatch, w
 # ---------------------------------------------------------------------------
 
 def _ctx(tag: str, comparison_dir: Path | None = None):
-    return SimpleNamespace(tag=tag, slug="ffmp_obj8",
+    return SimpleNamespace(tag=tag, slug="ffmp_async_obj8",
                            comparison_dir=lambda: comparison_dir)
 
 
@@ -317,7 +317,9 @@ def test_fig_regret_vs_utilization_names_compare_designs(tmp_path):
 
 def test_registry_lists_the_four_si_figures():
     from src.figures.registry import by_name
+    from src.papers import get_paper
 
+    paper = get_paper("scenario_design")
     expected = {
         "demand_utilization_calibration": {"demand_calibration"},
         "demand_utilization_sampling": {"ensemble", "demand_utilization"},
@@ -325,6 +327,6 @@ def test_registry_lists_the_four_si_figures():
         "regret_vs_utilization": {"regret_by_utilization"},
     }
     for name, needs in expected.items():
-        spec = by_name(name)
+        spec = by_name(paper, name)
         assert spec.tier == "si" and set(spec.needs) == needs
         assert spec.stem.startswith("figS")

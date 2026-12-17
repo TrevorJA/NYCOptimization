@@ -18,7 +18,7 @@
 # for another generated design. One array task per E_test chunk (25).
 #
 # Submit (after the E_test merge):
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
 #          workflow/supplemental/staging/etest_prep_chunks.sh
 #
 #SBATCH --job-name=etest_prep_chunk

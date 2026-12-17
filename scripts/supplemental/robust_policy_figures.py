@@ -266,8 +266,8 @@ def render_policy(a, cset, sel: dict, prefix: str, label: str,
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--design", default="historic")
-    p.add_argument("--slug", default="ffmp_obj8")
-    p.add_argument("--formulation", default="ffmp")
+    p.add_argument("--slug", default="ffmp_async_obj8")
+    p.add_argument("--formulation", default="ffmp_async")
     p.add_argument("--tag", default="etest_kn_50yr_n12500")
     p.add_argument("--criterion", default="compromise",
                    help="nyc_supply | downstream_flows | flood | compromise")

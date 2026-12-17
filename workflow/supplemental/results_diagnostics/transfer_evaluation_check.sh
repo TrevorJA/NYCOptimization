@@ -11,7 +11,7 @@
 #SBATCH --error=logs/transfer_evaluation_check_%j.err
 
 # Transfer evaluation, stage 1: the path-consistency check
-# (docs/notes/methods/transfer_evaluation.md). Evaluates TEV_CHECK_N_SOLUTIONS
+# (docs/notes/methods/scenario_design/transfer_evaluation.md). Evaluates TEV_CHECK_N_SOLUTIONS
 # policies per design through the NEW driver against that design's OWN d0
 # ensemble, and differences the result against the objective columns stored in
 # the same design's .set file. Reports |delta| / epsilon per objective.

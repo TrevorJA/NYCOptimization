@@ -9,7 +9,7 @@
 #SBATCH --error=logs/ensemble_size_eval_%j.err
 
 # Ensemble-size diagnostics, stage 3: the per-realization annual-unit LIBRARY
-# (docs/notes/methods/ensemble_size_diagnostics.md §2, §4.2). MPI task farm
+# (docs/notes/methods/scenario_design/ensemble_size_diagnostics.md §2, §4.2). MPI task farm
 # over (policy, staged ensemble, block of <= ESD_EVAL_BLOCK realizations)
 # through src.simulation.evaluate_annual_units — the re-eval path, the same
 # simulation and stage-(i) reduction as search — with shard-and-merge and the

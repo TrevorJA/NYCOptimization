@@ -103,8 +103,8 @@ def summary_table(dv: np.ndarray, mask: np.ndarray, formulation: str) -> pd.Data
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--design", default="historic")
-    p.add_argument("--slug", default="ffmp_obj8")
-    p.add_argument("--formulation", default="ffmp")
+    p.add_argument("--slug", default="ffmp_async_obj8")
+    p.add_argument("--formulation", default="ffmp_async")
     p.add_argument("--demand", choices=tuple(DEMAND_TITLES), default="constant_max",
                    help="NYC demand of the historic re-run behind the dominance test")
     a = p.parse_args()

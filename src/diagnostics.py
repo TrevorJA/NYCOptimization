@@ -68,6 +68,7 @@ from config import (
     active_scenario_name,
     run_output_dir,
 )
+from src.formulations import FORMULATIONS
 from src.runtime_archive import (
     compare_archives,
     coordinator_series,
@@ -84,15 +85,18 @@ COORDINATOR_ARTIFACT = "runtime_coordinator"
 # Per-formulation MOEAFramework problem registrations. Each is built as a
 # separate JAR in MOEAFramework-5.0/lib/ with the correct (nvars, nobjs).
 # All use the active objective set.
-#   drb_ffmp     -> 32 DVs
-#   drb_ffmp_{N} -> per-N DV count (varies with number of zones).
-#                   Built automatically by workflow/00_setup_borg_jars.sh.
+#   drb_ffmp_async -> 32 DVs
+#   drb_ffmp_sync  -> 29 DVs
+#   drb_ffmp_{N}   -> per-N DV count (varies with number of zones).
+# Built by workflow/00_setup_borg_jars.sh. No bare "ffmp_async" entry exists: the token
+# search below would match it inside an unregistered "ffmp_x" slug and silently
+# return the wrong DV count.
 # Slugs can be any string; we infer the formulation family by finding the
 # longest contiguous token-substring that matches a known formulation. This
-# handles both prefix-tag slugs (``smoke_ffmp``) and suffix-tag variant slugs
+# handles both prefix-tag slugs (``smoke_ffmp_8``) and suffix-tag variant slugs
 # (``ffmp_8_extended``).
 _FORMULATION_TO_PROBLEM = {
-    "ffmp": "drb_ffmp",
+    name: f"drb_{name}" for name in FORMULATIONS
 }
 for _n in FFMP_VR_N_SWEEP:
     _FORMULATION_TO_PROBLEM[f"ffmp_{_n}"] = f"drb_ffmp_{_n}"
@@ -103,16 +107,13 @@ def problem_name_for(slug: str) -> str:
 
     Strategy: split the slug on ``_`` and search every contiguous token-window
     (longest first) for a match in ``_FORMULATION_TO_PROBLEM``. Handles:
-      - plain slugs: ``ffmp`` -> drb_ffmp
-      - prefix-tag (smoke/version): ``smoke_ffmp`` -> drb_ffmp
-      - suffix-tag (variant): ``ffmp_weekly_only`` -> drb_ffmp
-      - multi-token formulation names: ``ffmp_8`` -> drb_ffmp_8
-        (matched in preference to the shorter ``ffmp`` token within the same slug)
+      - plain slugs: ``ffmp_sync`` -> drb_ffmp_sync
+      - prefix-tag (smoke/version): ``smoke_ffmp_8`` -> drb_ffmp_8
+      - suffix-tag (variant): ``ffmp_async_weekly_only`` -> drb_ffmp_async
     """
     tokens = slug.split("_")
     n = len(tokens)
-    # Try every window from longest to shortest so multi-token names like
-    # ``ffmp_8`` win over the bare ``ffmp`` substring.
+    # Try every window from longest to shortest.
     for window_len in range(n, 0, -1):
         for start in range(0, n - window_len + 1):
             candidate = "_".join(tokens[start : start + window_len])

@@ -14,11 +14,11 @@
 #   NYCOPT_ENV_FILE          required: a production env file, so the regret
 #                            tolerance ladder resolves (NYCOPT_REGRET_TAU)
 #   NYCOPT_REEVAL_TAG        optional: E_test tag (default: the campaign tag)
-#   NYCOPT_RESULTS_SLUG      optional: moea slug (default ffmp_obj8)
+#   NYCOPT_RESULTS_SLUG      optional: moea slug (default ffmp_async_obj8)
 #   NYCOPT_CRITERIA_VARIANT  optional: criterion-set variant (default v3_20261106)
 #
 # Submit (from repo root):
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
 #          workflow/supplemental/results_diagnostics/rescore_thresholds.sh
 #
 # Sizing: reads one small parquet per cube and rewrites CSVs; seconds per cube

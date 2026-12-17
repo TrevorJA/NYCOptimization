@@ -30,8 +30,8 @@ UPPER_SHIFT_LEVELS = ["level3", "level4", "level5"]
 
 def _dv(**overrides):
     """Baseline DV vector with named overrides applied."""
-    names = get_var_names("ffmp")
-    dv = get_baseline_values("ffmp").copy()
+    names = get_var_names("ffmp_async")
+    dv = get_baseline_values("ffmp_async").copy()
     for name, value in overrides.items():
         dv[names.index(name)] = value
     return dv
@@ -51,8 +51,8 @@ def _affine(ref, vlow, vup):
 
 
 def test_dv_registry():
-    names = get_var_names("ffmp")
-    assert get_n_vars("ffmp") == 32
+    names = get_var_names("ffmp_async")
+    assert get_n_vars("ffmp_async") == 32
     vshift = [n for n in names if n.startswith("zone_vshift_")]
     expected = []
     for lvl in ZONE_LEVELS:
@@ -66,7 +66,7 @@ def test_dv_registry():
 
 def test_baseline_reproduces_defaults():
     # All-zero shifts reproduce the default curves exactly.
-    base = _zones(dvs_to_config(get_baseline_values("ffmp"), "ffmp"))
+    base = _zones(dvs_to_config(get_baseline_values("ffmp_async"), "ffmp_async"))
     ref = _zones(_get_cached_defaults())
     for lvl in ZONE_LEVELS:
         assert np.allclose(base[lvl], ref[lvl], atol=1e-9), lvl
@@ -76,7 +76,7 @@ def test_lower_plateau_shift_deepens_void_without_lowering_refill():
     """The signature behavior: lowering the low plateau deepens the void while
     the high plateau (refill target) is untouched; other curves untouched."""
     ref = _zones(_get_cached_defaults())
-    cfg = dvs_to_config(_dv(zone_vshift_level5_lower=-0.05), "ffmp")
+    cfg = dvs_to_config(_dv(zone_vshift_level5_lower=-0.05), "ffmp_async")
     zones = _zones(cfg)
     # level5 is most-severe: lowering keeps it below level4, so no cross-clamp.
     assert np.allclose(zones["level5"], _affine(ref["level5"], -0.05, 0.0))
@@ -90,7 +90,7 @@ def test_upper_plateau_shift_lowers_refill_without_raising_void():
     """Lowering the high plateau lowers the refill target while the low plateau
     (void) is untouched."""
     ref = _zones(_get_cached_defaults())
-    cfg = dvs_to_config(_dv(zone_vshift_level5_upper=-0.05), "ffmp")
+    cfg = dvs_to_config(_dv(zone_vshift_level5_upper=-0.05), "ffmp_async")
     zones = _zones(cfg)
     assert np.allclose(zones["level5"], _affine(ref["level5"], 0.0, -0.05))
     assert np.isclose(zones["level5"].max(), ref["level5"].max() - 0.05)  # refill lowered
@@ -100,7 +100,7 @@ def test_upper_plateau_shift_lowers_refill_without_raising_void():
 def test_temporal_shift_rolls_whole_curve():
     ref = _zones(_get_cached_defaults())
     days = 20
-    cfg = dvs_to_config(_dv(zone_tshift_level5=float(days)), "ffmp")
+    cfg = dvs_to_config(_dv(zone_tshift_level5=float(days)), "ffmp_async")
     zones = _zones(cfg)
     expected = np.minimum(
         np.clip(np.roll(ref["level5"], days), 0.0, 1.0), ref["level4"]
@@ -111,8 +111,8 @@ def test_temporal_shift_rolls_whole_curve():
 
 
 def test_temporal_shift_rounds_to_whole_days():
-    a = _zones(dvs_to_config(_dv(zone_tshift_level5=14.6), "ffmp"))["level5"]
-    b = _zones(dvs_to_config(_dv(zone_tshift_level5=15.0), "ffmp"))["level5"]
+    a = _zones(dvs_to_config(_dv(zone_tshift_level5=14.6), "ffmp_async"))["level5"]
+    b = _zones(dvs_to_config(_dv(zone_tshift_level5=15.0), "ffmp_async"))["level5"]
     assert np.allclose(a, b)
 
 
@@ -142,12 +142,12 @@ def test_refill_plateaus_fixed_at_capacity_for_all_inbounds_vectors():
     capacity-pinned curves (level1b/1c/2): their annual max stays 1.0 and
     their void never drops more than 0.10 below baseline."""
     from src.formulations import get_bounds
-    lower, upper = get_bounds("ffmp")
+    lower, upper = get_bounds("ffmp_async")
     ref = _zones(_get_cached_defaults())
     rng = np.random.default_rng(7)
     for _ in range(25):
         dv = lower + rng.uniform(size=lower.size) * (upper - lower)
-        zones = _zones(dvs_to_config(dv, "ffmp"))
+        zones = _zones(dvs_to_config(dv, "ffmp_async"))
         for lvl in ("level1b", "level1c", "level2"):
             assert np.isclose(zones[lvl].max(), 1.0, atol=1e-9), lvl
             assert zones[lvl].min() >= ref[lvl].min() - 0.10 - 1e-9, lvl
@@ -162,7 +162,7 @@ def test_clamp_enforces_monotonicity_under_extreme_shifts():
         if lvl in UPPER_SHIFT_LEVELS:
             overrides[f"zone_vshift_{lvl}_upper"] = 0.10 if i % 2 else -0.10
         overrides[f"zone_tshift_{lvl}"] = -30.0 if i % 2 else 30.0
-    zones = _zones(dvs_to_config(_dv(**overrides), "ffmp"))
+    zones = _zones(dvs_to_config(_dv(**overrides), "ffmp_async"))
     stacked = np.vstack([zones[lvl] for lvl in ZONE_LEVELS])
     assert (np.diff(stacked, axis=0) <= 1e-12).all()
     assert stacked.min() >= 0.0 and stacked.max() <= 1.0

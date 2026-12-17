@@ -2,7 +2,7 @@
 
 *Paper 3 literature note. Annotated summaries of items in the Zotero collection "Paper 3 NYC Reoptimization" (`ISYGLK35`). Last updated 2026-10-08.*
 
-Scope: the definition and selection of the **hazard-space axes** themselves — drought and flow indices, threshold-based drought events, the redundancy screening needed to pick a parsimonious, non-redundant set, and the choice of a metric subset under the selection procedure itself. Directly supports the selection-axis decision (`docs/notes/methods/hazard_axis_selection.md`). The metrics here are computed on the output of the generators in [stochastic streamflow generation](stochastic_streamflow_generation.md). Foundational index references not yet in the collection (Vicente-Serrano SSI, Yevjevich run theory, Richter IHA) are tracked in the [overview](scenario_design.md).
+Scope: the definition and selection of the **hazard-space axes** themselves — drought and flow indices, threshold-based drought events, the redundancy screening needed to pick a parsimonious, non-redundant set, and the choice of a metric subset under the selection procedure itself. Directly supports the selection-axis decision (`docs/notes/methods/scenario_design/hazard_axis_selection.md`). The metrics here are computed on the output of the generators in [stochastic streamflow generation](stochastic_streamflow_generation.md). Foundational index references not yet in the collection (Vicente-Serrano SSI, Yevjevich run theory, Richter IHA) are tracked in the [overview](scenario_design.md).
 
 ---
 

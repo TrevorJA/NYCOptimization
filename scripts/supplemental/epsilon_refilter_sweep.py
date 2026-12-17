@@ -21,7 +21,7 @@ Parts:
 Usage (from repo root, venv; submit via
 workflow/supplemental/results_diagnostics/epsilon_refilter_sweep.sh):
     python3 scripts/supplemental/epsilon_refilter_sweep.py \
-        --slug ffmp_obj8 --scenario historic
+        --slug ffmp_async_obj8 --scenario historic
 """
 
 import argparse
@@ -292,7 +292,7 @@ def main():
     names = get_obj_names()
     directions = np.array(get_obj_directions())
     eps = np.array(get_epsilons(), dtype=float)
-    formulation_nvars = get_n_vars("ffmp")
+    formulation_nvars = get_n_vars("ffmp_async")
     archives = _load_archives(run_dir, args.slug, formulation_nvars, get_n_objs())
     print(f"archives: {', '.join(f'{k} (n={len(v)})' for k, v in archives.items())}")
     print(f"current epsilons: {dict(zip(names, eps))}")

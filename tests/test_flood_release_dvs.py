@@ -3,9 +3,9 @@
 Covers the `_apply_flood_release_scaling` pipeline via `dvs_to_config`:
 season-invariant multipliers on the default flood-zone factor rows, the
 fixed conservation-zone rows, the Table 5 cap, the L1b <= L1a monotonicity
-clamp, the stage-wise allocation-reduction decode, and the audited bound
-set. The stage-wise flow-target reductions are covered in
-tests/test_flow_target_reductions.py.
+clamp, and the audited bound set. The NYC and Montague curtailment variables
+are covered in tests/test_curtailment_formulations.py and the flow-target
+reductions in tests/test_flow_target_reductions.py.
 """
 
 import copy
@@ -26,7 +26,6 @@ from src.formulations import (
 )
 from src.formulations.ffmp import (
     NJ_MAX_TOTAL_REDUCTION,
-    NYC_MAX_TOTAL_REDUCTION,
 )
 from src.simulation import (
     _CFS_TO_MGD,
@@ -44,7 +43,7 @@ DEFAULT_CAPS_CFS = {"cannonsville": 4200.0, "pepacton": 2400.0,
                     "neversink": 3400.0}
 
 
-def _dv(formulation="ffmp", **overrides):
+def _dv(formulation="ffmp_async", **overrides):
     names = get_var_names(formulation)
     dv = get_baseline_values(formulation).copy()
     for name, value in overrides.items():
@@ -60,8 +59,8 @@ def _factor_row(cfg, level, res):
 
 
 def test_dv_registry():
-    names = get_var_names("ffmp")
-    assert get_n_vars("ffmp") == 32
+    names = get_var_names("ffmp_async")
+    assert get_n_vars("ffmp_async") == 32
     expected = [
         f"flood_release_scale_{zone}_{res}"
         for zone in ("l1a", "l1b")
@@ -69,7 +68,7 @@ def test_dv_registry():
     ]
     start = names.index("zone_tshift_level5") + 1
     assert names[start:start + 6] == expected
-    assert names[start + 6] == "montague_flow_target_reduction_L3"
+    assert names[start + 6] == "montague_total_reduction"
     assert not any("flood_max" in n for n in names)
     # MRF baselines are fixed constants, not DVs
     assert not any(n.startswith("mrf_cannonsville") or n.startswith("mrf_pep")
@@ -82,11 +81,11 @@ def test_dv_registry():
 
 
 def test_recommended_bounds():
-    """Lock in the audited bound set (2026-07-20/21; diversion DVs moved to
-    stage-wise allocation reductions with depth-preserving bounds
-    2026-08-06; flow-target bounds in tests/test_flow_target_reductions.py)."""
+    """Lock in the bounds of the rule groups both formulations share (NYC and
+    Montague bounds are in tests/test_curtailment_formulations.py, Trenton
+    bounds in tests/test_flow_target_reductions.py)."""
     from src.formulations import get_formulation
-    dvs = get_formulation("ffmp")["decision_variables"]
+    dvs = get_formulation("ffmp_async")["decision_variables"]
     l1a_upper = {"cannonsville": 1.35, "pepacton": 1.20, "neversink": 1.55}
     for res in RESERVOIRS:
         assert dvs[f"flood_release_scale_l1a_{res}"]["bounds"] \
@@ -104,35 +103,24 @@ def test_recommended_bounds():
     assert dvs["zone_vshift_level5_lower"]["bounds"] == [-0.10, 0.10]
     assert dvs["zone_vshift_level5_upper"]["bounds"] == [-0.10, 0.10]
     assert dvs["zone_tshift_level5"]["bounds"] == [-30.0, 30.0]
-    # Allocation reductions: one depth-preserving rule for both Decree
-    # parties — lowers 0 everywhere, uppers = FFMP baseline increment +
-    # headroom, with each party's summed uppers equal to the audited
-    # worst-case cumulative curtailment (NYC 0.50, NJ 0.35).
-    assert dvs["nyc_allocation_reduction_L3"]["bounds"] == [0.0, 0.20]
-    assert dvs["nyc_allocation_reduction_L4"]["bounds"] == [0.0, 0.20]
-    assert dvs["nyc_allocation_reduction_L5"]["bounds"] == [0.0, 0.10]
-    assert dvs["nj_allocation_reduction_L4"]["bounds"] == [0.0, 0.20]
-    assert dvs["nj_allocation_reduction_L5"]["bounds"] == [0.0, 0.15]
-    for party, depth in (("nyc", NYC_MAX_TOTAL_REDUCTION),
-                         ("nj", NJ_MAX_TOTAL_REDUCTION)):
-        specs = [spec for name, spec in dvs.items()
-                 if name.startswith(f"{party}_allocation_reduction_")]
-        assert all(spec["bounds"][0] == 0.0 for spec in specs)
-        # Baselines strictly interior; summed uppers hit the audited depth.
-        assert all(0.0 < spec["baseline"] < spec["bounds"][1]
-                   for spec in specs)
-        assert sum(spec["bounds"][1] for spec in specs) \
-            == pytest.approx(depth)
+    # NJ allocation reductions: baselines strictly interior, summed uppers at
+    # the worst-case cumulative curtailment.
+    nj = [dvs[f"nj_allocation_reduction_{stage}"] for stage in ("L4", "L5")]
+    assert [spec["bounds"] for spec in nj] == [[0.0, 0.20], [0.0, 0.15]]
+    assert all(0.0 < spec["baseline"] < spec["bounds"][1] for spec in nj)
+    assert sum(spec["bounds"][1] for spec in nj) \
+        == pytest.approx(NJ_MAX_TOTAL_REDUCTION)
 
 
 def test_allocation_reduction_cumulative_decode():
     """Each DV is the ADDITIONAL reduction at its stage: the effective
     delivery factor is 1 minus the running sum of reductions."""
     cfg = dvs_to_config(
-        _dv(nyc_allocation_reduction_L3=0.1, nyc_allocation_reduction_L4=0.1,
+        _dv("ffmp_sync",
+            nyc_allocation_reduction_L3=0.1, nyc_allocation_reduction_L4=0.1,
             nyc_allocation_reduction_L5=0.1,
             nj_allocation_reduction_L4=0.05, nj_allocation_reduction_L5=0.15),
-        "ffmp",
+        "ffmp_sync",
     )
     assert float(cfg.constants["level3_factor_delivery_nyc"]) \
         == pytest.approx(0.90)
@@ -148,7 +136,7 @@ def test_allocation_reduction_cumulative_decode():
 
 def test_baseline_reductions_reproduce_ffmp_factors():
     """Baseline increments decode to the negotiated FFMP delivery factors."""
-    cfg = dvs_to_config(get_baseline_values("ffmp"), "ffmp")
+    cfg = dvs_to_config(get_baseline_values("ffmp_async"), "ffmp_async")
     assert float(cfg.constants["level3_factor_delivery_nyc"]) \
         == pytest.approx(0.85)
     assert float(cfg.constants["level4_factor_delivery_nyc"]) \
@@ -162,7 +150,7 @@ def test_baseline_reductions_reproduce_ffmp_factors():
 
 
 def test_baseline_reproduces_defaults():
-    cfg = dvs_to_config(get_baseline_values("ffmp"), "ffmp")
+    cfg = dvs_to_config(get_baseline_values("ffmp_async"), "ffmp_async")
     ref = _get_cached_defaults()
     for level in LEVELS:
         for res in RESERVOIRS:
@@ -175,7 +163,7 @@ def test_baseline_reproduces_defaults():
 def test_multiplier_scales_whole_schedule():
     """A flood scale DV scales its zone's entire schedule (shape preserved),
     leaving other rows untouched."""
-    cfg = dvs_to_config(_dv(flood_release_scale_l1a_cannonsville=1.2), "ffmp")
+    cfg = dvs_to_config(_dv(flood_release_scale_l1a_cannonsville=1.2), "ffmp_async")
     ref = _get_cached_defaults()
     row = _factor_row(cfg, "level1a", "cannonsville")
     base = _factor_row(ref, "level1a", "cannonsville")
@@ -191,12 +179,12 @@ def test_multiplier_scales_whole_schedule():
 def test_conservation_releases_fixed_for_all_inbounds_vectors():
     """No in-bounds DV vector moves a conservation release: the MRF baselines
     and the L1c-L5 daily factor rows stay at the FFMP defaults."""
-    lower, upper = get_bounds("ffmp")
+    lower, upper = get_bounds("ffmp_async")
     ref = _get_cached_defaults()
     rng = np.random.default_rng(11)
     for _ in range(10):
         dv = lower + rng.uniform(size=lower.size) * (upper - lower)
-        cfg = dvs_to_config(dv, "ffmp")
+        cfg = dvs_to_config(dv, "ffmp_async")
         for res in RESERVOIRS:
             assert float(cfg.constants[f"mrf_baseline_{res}"]) == \
                 float(ref.constants[f"mrf_baseline_{res}"]), res
@@ -210,7 +198,7 @@ def test_monotonicity_clamp_l1b_below_l1a():
     for res in RESERVOIRS:
         overrides[f"flood_release_scale_l1a_{res}"] = 0.5
         overrides[f"flood_release_scale_l1b_{res}"] = 2.0
-    cfg = dvs_to_config(_dv(**overrides), "ffmp")
+    cfg = dvs_to_config(_dv(**overrides), "ffmp_async")
     for res in RESERVOIRS:
         l1a = _factor_row(cfg, "level1a", res)
         l1b = _factor_row(cfg, "level1b", res)
@@ -240,7 +228,7 @@ def test_scaled_profiles_step_only_on_ffmp_bin_edges():
     for res in RESERVOIRS:
         overrides[f"flood_release_scale_l1a_{res}"] = 1.15
         overrides[f"flood_release_scale_l1b_{res}"] = 0.7
-    cfg = dvs_to_config(_dv(**overrides), "ffmp")
+    cfg = dvs_to_config(_dv(**overrides), "ffmp_async")
     ref = _get_cached_defaults()
     for res in RESERVOIRS:
         for level in LEVELS:

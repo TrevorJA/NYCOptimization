@@ -6,9 +6,9 @@
 # Needs step 09 (runtime_coordinator/) and the scenario-matched step-06 baseline.
 #
 # Submit from the repo root:
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
 #       workflow/supplemental/results_diagnostics/baseline_dominance_layers.sh \
-#       --scenario historic --slug ffmp_obj8 --seed 1
+#       --scenario historic --slug ffmp_async_obj8 --seed 1
 #
 # Outputs: outputs/supplemental/baseline_dominance_layers/{scenario}/{slug}/.
 # Sizing: parses the island runtime files once; about a minute on 2 cores.

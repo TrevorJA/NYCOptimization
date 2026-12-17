@@ -19,7 +19,7 @@
 #   NYCOPT_ENV_FILE      optional; supplies NYCOPT_SCENARIO_DESIGN et al.
 #
 # Submit (from repo root):
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_monte_carlo_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_monte_carlo_production.env \
 #          workflow/supplemental/staging/ensemble_hazard_image.sh
 #   sbatch --export=ALL,NYCOPT_HAZIMG_SLUG=fixprob_10yr_n300_d0 \
 #          workflow/supplemental/staging/ensemble_hazard_image.sh

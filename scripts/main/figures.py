@@ -1,14 +1,17 @@
-"""figures.py - Render the figure sequence from the single registry.
+"""figures.py - Render one paper's figure sequence from the registry.
 
-The one entrypoint for every figure tier (``src/figures/registry.py``):
+The one entrypoint for every figure tier (``src/figures/registry.py``). The
+paper comes from ``NYCOPT_PAPER`` (``src/papers.py``); its sequence is
+``src/figures/{paper}.py``:
 
-    python -m scripts.main.figures --list
-    python -m scripts.main.figures --tier manuscript
-    python -m scripts.main.figures --figure regret_vs_incumbent
+    python -m scripts.main.figures --list         # every paper when unset
+    NYCOPT_PAPER=scenario_design python -m scripts.main.figures --tier main
+    NYCOPT_PAPER=scenario_design python -m scripts.main.figures --figure regret_vs_incumbent
 
-Tiers route themselves: manuscript -> ``figures/manuscript/`` (manuscript
-style, tracked), si -> ``figures/si/`` (manuscript style, machine-local),
-exploratory -> ``outputs/figures/_exploratory/`` (dense style). Every tier
+Tiers route themselves: main -> ``papers/{paper}/figures/main/`` (manuscript
+style, tracked), si -> ``papers/{paper}/figures/si/`` (manuscript style,
+machine-local), exploratory -> ``outputs/figures/_exploratory/`` (dense
+style). Cube-backed figures load the paper's own designs only. Every tier
 renders PNG only during iteration; vector formats come from
 ``style.MANUSCRIPT_FIGURE_FORMATS`` at the manuscript-final pass. A figure whose data
 needs are not present on this machine is SKIPPED with a message naming the
@@ -16,13 +19,15 @@ missing need (raw cubes are Anvil-side; scored CSVs and figure tables are
 synced), so a local render pass completes with whatever is renderable.
 
 Identity comes from the environment (repo rule -- no CLI value flags):
-``NYCOPT_REEVAL_TAG`` (default: the configured E_test tag),
-``NYCOPT_RESULTS_SLUG`` (default ``ffmp_obj8``), ``NYCOPT_FOCAL_CRITERION``.
+``NYCOPT_PAPER`` (required to render), ``NYCOPT_REEVAL_TAG`` (default: the
+configured E_test tag),
+``NYCOPT_RESULTS_SLUG`` (default ``ffmp_async_obj8``), ``NYCOPT_FOCAL_CRITERION``.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import traceback
 from pathlib import Path
@@ -35,14 +40,15 @@ if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
 import config  # noqa: E402
-from src.figures.registry import (FIGURES, TIERS, FigureContext, FigureSpec,  # noqa: E402
-                                  by_kind, by_name, by_tier)
+from src.figures.registry import (TIERS, FigureContext, FigureSpec,  # noqa: E402
+                                  by_kind, by_name, by_tier, sequence)
+from src.papers import PAPER_ENV, PAPERS, Paper, get_paper  # noqa: E402
 from src.plotting import style  # noqa: E402
 
 
 def _need_available(need: str, ctx: FigureContext) -> bool:
     """Probe one data need on this machine (cheap existence checks only)."""
-    designs = _campaign_designs()
+    designs = ctx.paper.designs
     reeval = lambda d: (config.OUTPUTS_DIR / d / ctx.slug / "reeval" / ctx.tag)  # noqa: E731
     if need == "cube":
         return all(any((reeval(d) / f).exists()
@@ -95,11 +101,6 @@ def _need_available(need: str, ctx: FigureContext) -> bool:
     return True
 
 
-def _campaign_designs() -> list[str]:
-    from src.scenario_designs import campaign_designs
-    return list(campaign_designs())
-
-
 def _render(spec: FigureSpec, ctx: FigureContext) -> bool:
     """Render one figure; returns True on success."""
     missing = [n for n in sorted(spec.needs) if not _need_available(n, ctx)]
@@ -113,7 +114,7 @@ def _render(spec: FigureSpec, ctx: FigureContext) -> bool:
     style.apply_style()
     style.FIGURE_FORMATS = ("png",)
 
-    out_stub = spec.out_dir() / spec.stem
+    out_stub = spec.out_dir(ctx.paper) / spec.stem
     table_dir = ctx.tables(spec.kind, spec.needs)
     if "factor_mapping" in spec.needs:
         # A non-default classifier family (NYCOPT_FM_MODEL=logit) renders
@@ -122,7 +123,7 @@ def _render(spec: FigureSpec, ctx: FigureContext) -> bool:
         from src.factor_mapping import model_suffix
         suffix = model_suffix()
         if suffix:
-            out_stub = spec.out_dir() / f"{spec.stem}{suffix}"
+            out_stub = spec.out_dir(ctx.paper) / f"{spec.stem}{suffix}"
             table_dir = table_dir / suffix.lstrip("_")
             table_dir.mkdir(parents=True, exist_ok=True)
     print(f"[figures] building {out_stub.name} ({spec.tier}, "
@@ -146,6 +147,19 @@ def _render(spec: FigureSpec, ctx: FigureContext) -> bool:
     return True
 
 
+def _list(paper: Paper) -> None:
+    """Print one paper's sequence, tier by tier."""
+    print(f"\npaper: {paper.key}   designs: {', '.join(paper.designs)}")
+    for tier in TIERS:
+        specs = by_tier(paper, tier)
+        if not specs:
+            continue
+        print(f"  {tier}:")
+        for s in specs:
+            sec = f"§{s.section}" if s.section else ""
+            print(f"    {s.stem:32s} {sec:6s} {s.caption}")
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--figure", action="append",
@@ -157,28 +171,28 @@ def main(argv=None) -> int:
                    help="list the sequence and exit")
     args = p.parse_args(argv)
 
-    ctx = FigureContext()
+    active = os.environ.get(PAPER_ENV, "").strip()
+    try:
+        paper = get_paper() if active or not args.list else None
+    except ValueError as exc:
+        print(f"[figures] {exc}", file=sys.stderr)
+        return 2
+    ctx = FigureContext(paper=paper)
 
     if args.list:
         print(f"reeval tag: {ctx.tag}   slug: {ctx.slug}")
-        for tier in TIERS:
-            specs = by_tier(tier)
-            if not specs:
-                continue
-            print(f"\n{tier}:")
-            for s in specs:
-                sec = f"§{s.section}" if s.section else ""
-                print(f"  {s.stem:32s} {sec:6s} {s.caption}")
+        for listed in ([paper] if paper else PAPERS.values()):
+            _list(listed)
         return 0
 
     if args.figure:
         specs = []
         for n in args.figure:
-            specs += list(by_kind(n)) or [by_name(n)]
+            specs += list(by_kind(paper, n)) or [by_name(paper, n)]
     elif args.tier:
-        specs = list(by_tier(args.tier))
+        specs = list(by_tier(paper, args.tier))
     else:
-        specs = [s for s in FIGURES if s.tier in ("manuscript", "si")]
+        specs = [s for s in sequence(paper) if s.tier in ("main", "si")]
 
     ok = sum(_render(s, ctx) for s in specs)
     print(f"[figures] rendered {ok}/{len(specs)}")

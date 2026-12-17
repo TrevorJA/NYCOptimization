@@ -1,7 +1,8 @@
 #!/bin/bash
-# Step 13: Render the main-manuscript figure tier from the unified registry
-# (src/figures/registry.py) through scripts/main/figures.py; figures whose data
-# needs are absent are skipped with a message. Builds the flow-duration-curve
+# Step 13: Render one paper's main-text figure tier (its sequence
+# src/figures/{paper}.py) through scripts/main/figures.py into
+# papers/{paper}/figures/main/; figures whose data needs are absent are skipped
+# with a message. Builds the flow-duration-curve
 # cache behind Figure 3 (d) first when it is missing (~5.5 GB of E_test daily
 # flows across the cut's 25 staged chunks; NYCOPT_FIG_REFRESH=1 forces a
 # rebuild; a cache built on the 25,000-realization parent is reused as is). The
@@ -12,6 +13,8 @@
 # its daily chunk directories, and the sibling CMIP6_multimodel_streamflow repo.
 #
 # Env inputs (no positional args, no value flags):
+#   NYCOPT_PAPER              required: ffmp_reoptimization | scenario_design
+#                             (src/papers.py)
 #   NYCOPT_FIG_REFRESH        1 rebuilds the FDC cache even if present
 #   NYCOPT_FIG_ENVELOPE_PCTL  envelope definition for Fig 3 (c)/(d), default "0,100"
 #                             e.g. "5,95" for a trimmed band
@@ -20,8 +23,9 @@
 #   FIGURES                   optional comma-separated subset of the sequence
 #
 # Submit (from repo root):
-#   sbatch workflow/13_main_figures.sh
-#   sbatch --export=ALL,NYCOPT_FIG_REFRESH=1 workflow/13_main_figures.sh
+#   sbatch --export=ALL,NYCOPT_PAPER=scenario_design workflow/13_main_figures.sh
+#   sbatch --export=ALL,NYCOPT_PAPER=scenario_design,NYCOPT_FIG_REFRESH=1 \
+#          workflow/13_main_figures.sh
 #
 # Sizing: the cache build is single-core HDF5 I/O over ~5.5 GB (tens of minutes
 # on Lustre); rendering is seconds.
@@ -41,6 +45,7 @@ set -euo pipefail
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}/workflow/_common.sh"
 nycopt_setup_env
 nycopt_source_env_file optional
+nycopt_require_paper
 
 nycopt_full_threads 4
 
@@ -66,7 +71,7 @@ if [[ -n "${FIGURES}" ]]; then
     # shellcheck disable=SC2086
     python3 -u -m scripts.main.figures ${ARGS}
 else
-    python3 -u -m scripts.main.figures --tier manuscript
+    python3 -u -m scripts.main.figures --tier main
 fi
 
 echo "[main_figures] done: $(date -u +%Y-%m-%dT%H:%M:%SZ)"

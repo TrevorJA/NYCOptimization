@@ -68,7 +68,7 @@ def _render(objs: pd.DataFrame, title: str, out: Path, **kw) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--formulation", default="ffmp")
+    ap.add_argument("--formulation", default="ffmp_async")
     ap.add_argument("--demand", choices=tuple(DEMAND_TITLES), default="constant_max")
     args = ap.parse_args()
 

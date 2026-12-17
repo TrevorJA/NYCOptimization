@@ -28,9 +28,9 @@ Outputs (``outputs/supplemental/epsilon_union_refilter/{scenario}/{slug}/``):
     archive_size_by_candidate.csv
 
 Usage (from repo root, through the wrapper):
-    sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+    sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
         workflow/supplemental/results_diagnostics/epsilon_union_refilter.sh \
-        --scenario historic --slug ffmp_obj8 --seed 1
+        --scenario historic --slug ffmp_async_obj8 --seed 1
 """
 from __future__ import annotations
 
@@ -105,9 +105,9 @@ def _dedupe(rows: np.ndarray, n_vars: int) -> np.ndarray:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scenario", default="historic")
-    ap.add_argument("--slug", default="ffmp_obj8")
+    ap.add_argument("--slug", default="ffmp_async_obj8")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--formulation", default="ffmp")
+    ap.add_argument("--formulation", default="ffmp_async")
     args = ap.parse_args()
 
     n_vars = get_n_vars(args.formulation)

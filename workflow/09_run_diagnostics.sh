@@ -23,7 +23,7 @@
 #
 # Submit (from repo root):
 #   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/<file>.env workflow/09_run_diagnostics.sh
-#   bash workflow/09_run_diagnostics.sh --serial ffmp_obj8      # explicit slug, serial
+#   bash workflow/09_run_diagnostics.sh --serial ffmp_async_obj8      # explicit slug, serial
 #
 # Outputs: outputs/{scenario}/{slug}/{runtime_coordinator,sets,metrics}/, figures.
 #
@@ -41,6 +41,7 @@ set -euo pipefail
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}/workflow/_common.sh"
 nycopt_setup_env
 nycopt_source_env_file optional
+nycopt_resolve_formulation ffmp_async
 # Ensemble-draw identifier (same contract as step 07): selects which searched
 # run's outputs to diagnose — the derived slug gains "_d{k}" for k>0.
 export NYCOPT_ENSEMBLE_DRAW="${DRAW:-${NYCOPT_ENSEMBLE_DRAW:-0}}"
@@ -63,7 +64,7 @@ _buf = io.StringIO()
 with contextlib.redirect_stdout(_buf):
     from config import derive_slug
 sys.stderr.write(_buf.getvalue())
-print(derive_slug('ffmp'))
+print(derive_slug('${FORMULATION}'))
 ")
 else
     TARGETS=("${ARGS[@]}")

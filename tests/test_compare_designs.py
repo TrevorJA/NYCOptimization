@@ -78,7 +78,7 @@ def _eps_only_ladder():
 # Synthetic multi-design re-eval tree
 ###############################################################################
 
-FORMULATION = "ffmp"
+FORMULATION = "ffmp_async"
 SLUG_BASE = f"{FORMULATION}_obj2"
 TAG = "etest_synthetic"
 N_SOL = 8

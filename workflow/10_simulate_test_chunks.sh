@@ -18,7 +18,7 @@
 #   NYCOPT_CHUNK_SIM_NODES / _RANKS  local (non-SLURM) mpi fallback only
 #                                    (default 4 x 16); under SLURM the rank
 #                                    count is the allocation
-#   FORMULATION                      identifier, default ffmp
+#   FORMULATION                      identifier, default: the env file's
 #   DRAW                             optional, default 0 — draw of the searched
 #                                    run (selects the "_d{k}" slug for k>0)
 #   SEED                             optional
@@ -32,7 +32,7 @@
 # Campaign submission: through the helper, never typed at the prompt:
 #   bash workflow/submit_reeval_chunks.sh <design> [--nodes N]   # steps 10 + 11
 #   bash workflow/submit_reeval_chunks.sh baseline [--nodes N]  # incumbent cube
-# Measured geometry (ANVIL_NOTES.md, 2026-11-05): `wholenode`, 128 single-
+# Measured geometry (docs/hpc/ANVIL_NOTES.md, 2026-11-05): `wholenode`, 128 single-
 # threaded ranks per node, NYCOPT_SEARCH_REALIZATION_BATCH=25 (~1.2 GB per
 # rank; batch 50 measured at 1.54 GB), NYCOPT_CHUNK_MERGE=off, step 11 chained;
 # ~80 rank-minutes and 1.3 SU per policy per chunk (20 units of ~4 min). A
@@ -56,13 +56,13 @@ set -euo pipefail
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}/workflow/_common.sh"
 nycopt_setup_env
 nycopt_source_env_file required
+nycopt_resolve_formulation
 # Ensemble-draw identifier (same contract as step 07): selects which searched
 # run's outputs to score — the slug gains "_d{k}" for k>0.
 export NYCOPT_ENSEMBLE_DRAW="${DRAW:-${NYCOPT_ENSEMBLE_DRAW:-0}}"
 nycopt_pin_threads
 
 : "${NYCOPT_REEVAL_ENSEMBLE_PRESET:?set the chunked E_test slug explicitly, e.g. etest_kn_50yr_n12500}"
-FORMULATION="${FORMULATION:-ffmp}"
 SEED="${SEED:-}"
 MODE="${NYCOPT_CHUNK_SIM_MODE:-mpi}"
 

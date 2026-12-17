@@ -11,7 +11,7 @@
 #SBATCH --error=logs/transfer_evaluation_eval_%A_%a.err
 
 # Transfer evaluation, stage 2: the full nine-cell matrix as a shared work pool
-# (docs/notes/methods/transfer_evaluation.md). MPI task farm over every
+# (docs/notes/methods/scenario_design/transfer_evaluation.md). MPI task farm over every
 # (source solution, target ensemble) unit, through
 # src.simulation.evaluate_annual_units with the target passed as an explicit
 # ensemble_spec, then pooled through the search's own unit operators by

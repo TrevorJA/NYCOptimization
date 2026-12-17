@@ -1,6 +1,11 @@
 # NYCOptimization
 
-Multi-objective optimization of NYC reservoir operations (Pywr-DRB + MM-Borg), focused on the design of the streamflow ensembles used during MOEA evaluation. Project state: `docs/research_project_summary.md` (entry point); method: `docs/manuscript/Amestoy_NYC_reoptimization_manuscript_draft.md`; per-step details: `workflow/README.md`.
+Multi-objective optimization of NYC reservoir operations (Pywr-DRB + MM-Borg). One pipeline supports two papers, each with its own folder under `papers/` (`papers/README.md`):
+
+- **`papers/ffmp_reoptimization/`**: re-optimization of the FFMP on the historical record, its trade-offs and its performance under deep uncertainty.
+- **`papers/scenario_design/`**: the design of the streamflow ensembles used during MOEA evaluation (hazard filling against Monte Carlo sampling and the historical record).
+
+The two share every method setting (formulation, objectives, MM Borg configuration, re-evaluation ensemble) and the outputs of the `historic` design. Project state: `docs/research_project_summary.md` (entry point); method: `papers/scenario_design/manuscript.md`; per-step details: `workflow/README.md`.
 
 ## Experimental Replication
 
@@ -12,7 +17,7 @@ Multi-objective optimization of NYC reservoir operations (Pywr-DRB + MM-Borg), f
 - **Partitions**: small serial steps use `shared` (per-core billing, max 1 node); multi-node MPI jobs (`07`, `10`, supplemental sweeps) use `wholenode` (node-exclusive billing); the smoke test uses `debug` (2 nodes, 2 h max). These are set in each script's `#SBATCH --partition` line.
 - **96-hour wall-time cap.** Anvil's `wholenode` maximum is 96 h per job. There is no resume: the island runtime files (`outputs/{scenario}/{slug}/runtime/`) are diagnostic dumps and the Borg checkpoint is disabled, so every search is sized to finish inside one job (`docs/notes/methods/campaign_design.md`).
 
-Everything submittable lives in `workflow/` (numbered steps `00`–`14`). A run's identity — scenario design, MOEA config, objectives, physics toggles — comes from a single env file under `workflow/envs/`; the scripts take no value-carrying CLI flags (see [workflow/envs/README.md](workflow/envs/README.md)). The campaign identities are the three `workflow/envs/ffmp_obj8_{design}_production.env` files (`historic`, `monte_carlo`, `hazard_filling_stationary`).
+Everything submittable lives in `workflow/` (numbered steps `00`–`14`). A run's identity — scenario design, MOEA config, objectives, physics toggles — comes from a single env file under `workflow/envs/`; the scripts take no value-carrying CLI flags (see [workflow/envs/README.md](workflow/envs/README.md)). The campaign identities are the three `workflow/envs/ffmp_async_obj8_{design}_production.env` files (`historic`, `monte_carlo`, `hazard_filling_stationary`).
 
 ### 1.0 Setup
 
@@ -128,11 +133,11 @@ Every re-evaluation step (`10`, `11`, `12`, and the supplemental re-evaluation a
 Evaluate the default (unoptimized) 2017 FFMP policy on the same objective set, the comparison anchor for every optimized Pareto set. Run it once per campaign env file, scenario-matched (`--search-ensemble`) for the two ensemble designs:
 
 ```bash
-sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
        workflow/06_run_baseline.sh
-sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_monte_carlo_production.env \
+sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_monte_carlo_production.env \
        workflow/06_run_baseline.sh --search-ensemble
-sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_hazard_filling_stationary_production.env \
+sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_hazard_filling_stationary_production.env \
        workflow/06_run_baseline.sh --search-ensemble
 ```
 
@@ -164,11 +169,11 @@ After both seeds of a design finish, build the equal-NFE reference set, run the 
 
 ```bash
 # Equal-NFE cross-seed reference set (installs {slug}_merged.set, the step-10 reference)
-sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_monte_carlo_production.env workflow/08_extract_reference_set.sh --seed 1
-sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_monte_carlo_production.env workflow/08_extract_reference_set.sh --merge --install
+sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_monte_carlo_production.env workflow/08_extract_reference_set.sh --seed 1
+sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_monte_carlo_production.env workflow/08_extract_reference_set.sh --merge --install
 
 # MOEAFramework runtime diagnostics on the per-seed coordinator archive (six indicators vs total NFE)
-sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_monte_carlo_production.env workflow/09_run_diagnostics.sh
+sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_monte_carlo_production.env workflow/09_run_diagnostics.sh
 
 # Chunked E_test re-evaluation of the installed set (wholenode, 128 ranks per node, batch 25), then the chained merge
 bash workflow/submit_reeval_chunks.sh monte_carlo              # --nodes N sets only the wall; --dry-run prints the lines
@@ -180,11 +185,13 @@ Repeat for each campaign env file with the **same** preset (`supplemental/result
 
 ```bash
 sbatch --export=ALL,NYCOPT_REEVAL_ENSEMBLE_PRESET=etest_kn_50yr_n12500 workflow/12_compare_designs.sh
-sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_hazard_filling_stationary_production.env,NYCOPT_REEVAL_ENSEMBLE_PRESET=etest_kn_50yr_n12500 \
+sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_hazard_filling_stationary_production.env,NYCOPT_REEVAL_ENSEMBLE_PRESET=etest_kn_50yr_n12500 \
        workflow/supplemental/results_diagnostics/scenario_discovery.sh
-sbatch workflow/13_main_figures.sh
-sbatch workflow/14_results_figures.sh
+sbatch --export=ALL,NYCOPT_PAPER=scenario_design workflow/13_main_figures.sh
+sbatch --export=ALL,NYCOPT_PAPER=scenario_design workflow/14_results_figures.sh
 ```
+
+Steps `13` and `14` render one paper's figure sequence into `papers/{paper}/figures/`, selected by `NYCOPT_PAPER` (`ffmp_reoptimization` or `scenario_design`; no default). The FFMP re-optimization paper reports the `historic` design only, so it needs the steps above for that design and skips step `12`.
 
 Step order: `01` before `06`/`07`; `02`→`04` (with `03` for hazard filling) before `07`; the E_test chain (`submit_etest_staging.sh all`) before `10`; `07`→`08`→`09`→`10`→`11`→`12`/`13`/`14`. Chain on a cluster with `sbatch --dependency=afterok:<jobid>`. Outputs land under `outputs/{scenario}/{moea_slug}/`.
 
@@ -198,7 +205,7 @@ Not part of replication. `bash workflow/submit_smoke.sh [--dry-run]` submits a t
 
 ## Outputs are not tracked in git
 
-Everything under `outputs/` is ignored (`.gitignore`: `outputs/`). Result CSVs, Borg reference sets, re-evaluation tables, manifests, figures and HDF5 are all machine-local: they are regenerated from the tracked `workflow/` scripts and `workflow/envs/*.env` files, so a laptop artefact can never masquerade as an Anvil result. Nothing in `outputs/` is pushed, and `git status` will never show changes there. The only synced figures are the final manuscript set in `figures/manuscript/`.
+Everything under `outputs/` is ignored (`.gitignore`: `outputs/`). Result CSVs, Borg reference sets, re-evaluation tables, manifests, figures and HDF5 are all machine-local: they are regenerated from the tracked `workflow/` scripts and `workflow/envs/*.env` files, so a laptop artefact can never masquerade as an Anvil result. Nothing in `outputs/` is pushed, and `git status` will never show changes there. The only synced figures are each paper's main-text set in `papers/{paper}/figures/main/`.
 
 To move a specific result between machines, copy it out of band (e.g. `rsync -av anvil:.../outputs/comparison/ outputs/comparison/`) rather than committing it. Large staged ensembles (the E_test chunk directories) live in Anvil project space and are symlinked into `outputs/synthetic_ensembles/`.
 

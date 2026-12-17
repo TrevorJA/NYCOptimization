@@ -127,7 +127,7 @@ def merge_equal_nfe(formulation: str, nfe: int, install: bool) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--formulation", default="ffmp")
+    parser.add_argument("--formulation", default="ffmp_async")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--seed", type=int, help="extract this seed's snapshot")
     mode.add_argument("--merge", action="store_true",

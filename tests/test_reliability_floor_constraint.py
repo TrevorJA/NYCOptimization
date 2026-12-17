@@ -155,8 +155,8 @@ def test_penalty_sentinel_reports_zero_violation(penalty):
 
 def _infeasible_dv():
     # Flood-zone ordering violation (same construction as test_constraints).
-    names = get_var_names("ffmp")
-    dv = get_baseline_values("ffmp").copy()
+    names = get_var_names("ffmp_async")
+    dv = get_baseline_values("ffmp_async").copy()
     dv[names.index("flood_release_scale_l1a_cannonsville")] = 0.5
     dv[names.index("flood_release_scale_l1b_cannonsville")] = 2.0
     return dv
@@ -177,8 +177,8 @@ def test_wrapper_returns_full_constraint_list(monkeypatch):
         mmborg, "make_objective_function",
         _stub_eval_factory(_borg_vector(0.4), calls),
     )
-    objective = mmborg.make_borg_objective("ffmp")
-    objs, cons = objective(list(get_baseline_values("ffmp")), 0)
+    objective = mmborg.make_borg_objective("ffmp_async")
+    objs, cons = objective(list(get_baseline_values("ffmp_async")), 0)
     assert len(calls) == 1
     assert len(cons) == get_n_constrs() == 2
     assert cons[:1] == [0.0]                      # baseline is DV-feasible
@@ -191,8 +191,8 @@ def test_wrapper_feasible_when_above_floor(monkeypatch):
         mmborg, "make_objective_function",
         _stub_eval_factory(_borg_vector(0.9), []),
     )
-    objective = mmborg.make_borg_objective("ffmp")
-    _, cons = objective(list(get_baseline_values("ffmp")), 0)
+    objective = mmborg.make_borg_objective("ffmp_async")
+    _, cons = objective(list(get_baseline_values("ffmp_async")), 0)
     assert cons == [0.0] * 2
 
 
@@ -202,7 +202,7 @@ def test_wrapper_dv_infeasible_skips_simulation(monkeypatch):
         mmborg, "make_objective_function",
         _stub_eval_factory(_borg_vector(0.9), calls),
     )
-    objective = mmborg.make_borg_objective("ffmp")
+    objective = mmborg.make_borg_objective("ffmp_async")
     objs, cons = objective(list(_infeasible_dv()), 0)
     assert calls == []                            # no simulation ran
     assert all(o == 1e10 for o in objs)
@@ -218,8 +218,8 @@ def test_wrapper_failed_eval_is_feasible_with_penalty(monkeypatch):
         mmborg, "make_objective_function",
         _stub_eval_factory([1e6] * len(get_obj_names()), []),
     )
-    objective = mmborg.make_borg_objective("ffmp")
-    objs, cons = objective(list(get_baseline_values("ffmp")), 0)
+    objective = mmborg.make_borg_objective("ffmp_async")
+    objs, cons = objective(list(get_baseline_values("ffmp_async")), 0)
     assert cons == [0.0] * 2
     assert all(o == 1e6 for o in objs)
 
@@ -230,7 +230,7 @@ def test_wrapper_failed_eval_is_feasible_with_penalty(monkeypatch):
             raise RuntimeError("boom")
         return _fn
     monkeypatch.setattr(mmborg, "make_objective_function", _raising_factory)
-    objective = mmborg.make_borg_objective("ffmp")
-    objs, cons = objective(list(get_baseline_values("ffmp")), 0)
+    objective = mmborg.make_borg_objective("ffmp_async")
+    objs, cons = objective(list(get_baseline_values("ffmp_async")), 0)
     assert objs == [1e10] * len(get_obj_names())
     assert cons == [0.0] * 2

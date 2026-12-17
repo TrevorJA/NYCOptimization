@@ -16,7 +16,7 @@ simulates under the constant 800 MGD NYC demand (sensitivity runs only). Load th
 ``src.policy_simulation.load_policy_runs(run_dir)``.
 
 Usage (from repo root, via sbatch; never on a login node):
-    sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+    sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
         workflow/supplemental/figures/sim_selected_policies.sh [options]
 """
 from __future__ import annotations
@@ -57,8 +57,8 @@ def build_policy_set(args: argparse.Namespace) -> PolicySet:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--scenario", default="historic")
-    ap.add_argument("--slug", default="ffmp_obj8")
-    ap.add_argument("--formulation", default="ffmp")
+    ap.add_argument("--slug", default="ffmp_async_obj8")
+    ap.add_argument("--formulation", default="ffmp_async")
     ap.add_argument("--tag", default="selected_policies",
                     help="subdirectory under .../timeseries/ for this set")
     ap.add_argument("--set-file", default=None,

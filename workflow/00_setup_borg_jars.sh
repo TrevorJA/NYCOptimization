@@ -24,8 +24,8 @@
 #
 # Usage (from repo root):
 #   bash workflow/00_setup_borg_jars.sh                # use PRODUCTION_FORMULATIONS
-#   bash workflow/00_setup_borg_jars.sh ffmp ffmp_8    # explicit list
-#   NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env bash workflow/00_setup_borg_jars.sh
+#   bash workflow/00_setup_borg_jars.sh ffmp_async ffmp_sync  # explicit list
+#   NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env bash workflow/00_setup_borg_jars.sh
 #
 # Idempotent — safe to re-run after changing config knobs.
 

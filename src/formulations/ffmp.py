@@ -1,9 +1,18 @@
 """
-ffmp.py - Parameterized FFMP (2017 Flexible Flow Management Program) formulation.
+ffmp.py - Parameterized FFMP (2017 Flexible Flow Management Program) formulations.
 
-Defines decision variables, bounds, and baselines for the FFMP formulation
-that re-optimizes existing FFMP parameters within plausible ranges, and
-supports N-zone variable-resolution variants.
+Defines decision variables, bounds, and baselines for the two formulations that
+re-optimize the FFMP's rule parameters. They differ only in how the NYC
+diversion and the Montague flow target are curtailed across the drought stages:
+
+- ``ffmp_async``: each is curtailed by any amount at any stage, or not at all,
+  independently of the other.
+- ``ffmp_sync``: both are curtailed at every stage, Montague in the FFMP's
+  proportion to NYC.
+
+The current FFMP policy is feasible in both, and every ``ffmp_sync`` policy is
+also an ``ffmp_async`` policy. N-zone variable-resolution variants
+(``ffmp_N``) are supported beside them.
 
 Salt-front-dependent flow-target adjustment DVs (FFMP-family only) are
 merged in conditionally based on `config.SALT_FRONT_PARAM_MODE`. See
@@ -114,13 +123,10 @@ _DEFAULT_FLOW_TARGET_FACTORS = {
     ]),
 }
 
-#: Per-stage upper bounds of the base formulation (L3 / L4 / L5): the FFMP
-#: baseline increment plus headroom in clean steps, summing to the gauge's
-#: maximum total reduction.
-_FLOW_TARGET_REDUCTION_UPPER = {
-    "montague": [0.15, 0.15, 0.15],
-    "trenton": [0.20, 0.10, 0.10],
-}
+#: Per-stage upper bounds of the Trenton reductions (L3 / L4 / L5) in
+#: ``ffmp_async`` and ``ffmp_sync``: the FFMP baseline increment plus headroom in
+#: clean steps, summing to the gauge's maximum total reduction.
+_TRENTON_REDUCTION_UPPER = [0.20, 0.10, 0.10]
 
 
 def _flow_target_reduction_specs(loc, level_names, factor_matrix, uppers=None):
@@ -215,7 +221,7 @@ def _merge_salt_front_dvs(dvs: OrderedDict, n_drought_levels: int = None) -> Ord
 
 
 ###############################################################################
-# Standard FFMP formulation (32 DVs base, optionally extended via salt_front)
+# Rule groups shared by ffmp_async and ffmp_sync
 ###############################################################################
 
 # --- Flood-zone (L1a/L1b) spill-mitigation release scaling ---
@@ -306,17 +312,14 @@ def _zone_shift_specs(levels, lower_cap_by_level, upper_fixed_levels):
     return specs
 
 #: Worst-case cumulative curtailment (fraction of the Decree allocation)
-#: reachable through the stage-wise allocation-reduction DVs. These anchor
-#: the depth-preserving upper bounds for the base formulation and all
-#: ffmp_N variants: summed reduction uppers per party equal these depths.
+#: reachable through the diversion-reduction DVs of every formulation.
 NYC_MAX_TOTAL_REDUCTION = 0.50
 NJ_MAX_TOTAL_REDUCTION = 0.35
 
 #: Worst-case cumulative reduction of each gauge's flow target (fraction of
-#: the normal target) reachable through the stage-wise flow-target reduction
-#: DVs, read on the row mean of the deepest stage. Summed reduction uppers per
-#: gauge equal these depths in the base formulation and in every ffmp_N
-#: variant.
+#: the normal target) reachable through the flow-target reduction DVs, read on
+#: the row mean of the deepest stage. ``ffmp_sync`` reaches less at Montague,
+#: where the reduction is tied to NYC's.
 MONTAGUE_MAX_TOTAL_REDUCTION = 0.45
 TRENTON_MAX_TOTAL_REDUCTION = 0.40
 FLOW_TARGET_MAX_TOTAL_REDUCTION = {
@@ -324,95 +327,172 @@ FLOW_TARGET_MAX_TOTAL_REDUCTION = {
     "trenton": TRENTON_MAX_TOTAL_REDUCTION,
 }
 
-# FFMP decision variable specification.
-# Each entry: {"baseline": <default value>, "bounds": [lo, hi], "units": <str>}
-FFMP_FORMULATION = {
-    "description": "Parameterized 2017 FFMP rule structure",
-    "decision_variables": OrderedDict({
+# NOTE: The conservation releases, the Montague/Trenton baseline flow targets, and
+# the NYC diversion cap are NOT decision variables. The conservation releases are
+# held at the FFMP baseline: the Table 4a base rates (122.8/64.63/48.47 MGD) times
+# the default daily factor profiles. The targets and cap are 1954 Decree
+# quantities fixed at config.MONTAGUE_DECREE_TARGET_MGD, TRENTON_DECREE_TARGET_MGD,
+# and NYC_DECREE_DIVERSION_CAP_MGD.
 
-        # NOTE: The conservation releases, the Montague/Trenton baseline flow
-        # targets, and the NYC diversion cap are NOT decision variables. The
-        # conservation releases are held at the FFMP baseline: the Table 4a
-        # base rates (122.8/64.63/48.47 MGD) times the default daily factor
-        # profiles. The targets and cap are 1954 Decree quantities fixed at
-        # config.MONTAGUE_DECREE_TARGET_MGD, TRENTON_DECREE_TARGET_MGD,
-        # and NYC_DECREE_DIVERSION_CAP_MGD.
-
-        # --- NYC + NJ stage-wise allocation reductions ---
-        # Each DV is the additional fractional reduction applied on entry to
-        # that drought stage; effective factor = 1 - running sum (decoded in
-        # simulation._apply_ffmp_params). Non-negative bounds make stage
-        # monotonicity structural. Upper bounds sum to NYC_MAX_TOTAL_REDUCTION /
-        # NJ_MAX_TOTAL_REDUCTION; baselines reproduce the FFMP factors
-        # (NYC 0.85/0.70/0.65 at L3/L4/L5, NJ 0.90/0.80 at L4/L5).
-        "nyc_allocation_reduction_L3": {
-            "baseline": 0.15,
-            "bounds": [0.0, 0.20],
-            "units": "fraction",
-        },
-        "nyc_allocation_reduction_L4": {
-            "baseline": 0.15,
-            "bounds": [0.0, 0.20],
-            "units": "fraction",
-        },
-        "nyc_allocation_reduction_L5": {
-            "baseline": 0.05,
-            "bounds": [0.0, 0.10],
-            "units": "fraction",
-        },
-        "nj_allocation_reduction_L4": {
-            "baseline": 0.10,
-            "bounds": [0.0, 0.20],
-            "units": "fraction",
-        },
-        "nj_allocation_reduction_L5": {
-            "baseline": 0.10,
-            "bounds": [0.0, 0.15],
-            "units": "fraction",
-        },
-
-        # --- Storage-zone boundary shifts ---
-        # (specs built by _zone_shift_specs above: a LOW-plateau shift
-        # (zone_vshift_*_lower), a HIGH-plateau shift (zone_vshift_*_upper),
-        # both fraction of capacity, and one temporal shift (zone_tshift_*,
-        # days) per curve; the two plateaus move independently and the curve is
-        # affinely remapped between them at apply time)
-        **_zone_shift_specs(
-            ["level1b", "level1c", "level2", "level3", "level4", "level5"],
-            _ZONE_VSHIFT_LOWER_CAP,
-            _ZONE_UPPER_FIXED,
-        ),
-
-        # --- Flood-zone (L1a/L1b) spill-mitigation release scaling ---
-        # (specs defined once in FLOOD_RELEASE_SCALE_SPECS above)
-        **FLOOD_RELEASE_SCALE_SPECS,
-    }),
-}
-
-# --- Montague + Trenton stage-wise flow-target reductions ---
-# One DV per gauge per drought stage (L3/L4/L5) => 6 DVs, in the same form as
-# the allocation reductions: the effective row-mean factor is 1 minus the
-# running sum. Baselines reproduce the FFMP table (Montague 0.9429 / 0.8857 /
-# 0.8405 row means, Trenton 0.90 at every stage).
 _STANDARD_LEVELS = ["level1a", "level1b", "level1c", "level2",
                     "level3", "level4", "level5"]
-for _loc in ("montague", "trenton"):
-    FFMP_FORMULATION["decision_variables"].update(_flow_target_reduction_specs(
-        _loc, _STANDARD_LEVELS, _DEFAULT_FLOW_TARGET_FACTORS[_loc],
-        uppers=_FLOW_TARGET_REDUCTION_UPPER[_loc],
-    ))
+
+#: NJ stage-wise allocation reductions: the additional fractional reduction on
+#: entry to the stage. Baselines reproduce the FFMP factors (0.90/0.80 at L4/L5);
+#: uppers sum to NJ_MAX_TOTAL_REDUCTION.
+_NJ_REDUCTION_SPECS = OrderedDict({
+    "nj_allocation_reduction_L4": {
+        "baseline": 0.10, "bounds": [0.0, 0.20], "units": "fraction"},
+    "nj_allocation_reduction_L5": {
+        "baseline": 0.10, "bounds": [0.0, 0.15], "units": "fraction"},
+})
+
+_ZONE_SHIFT_SPECS = _zone_shift_specs(
+    ["level1b", "level1c", "level2", "level3", "level4", "level5"],
+    _ZONE_VSHIFT_LOWER_CAP, _ZONE_UPPER_FIXED,
+)
+
+_TRENTON_REDUCTION_SPECS = _flow_target_reduction_specs(
+    "trenton", _STANDARD_LEVELS, _DEFAULT_FLOW_TARGET_FACTORS["trenton"],
+    uppers=_TRENTON_REDUCTION_UPPER,
+)
+
+
+###############################################################################
+# NYC and Montague curtailment: synchronous and asynchronous
+###############################################################################
+
+#: Drought stages at which diversions and flow targets are curtailed.
+CURTAILMENT_STAGES = ("L3", "L4", "L5")
+
+#: Total fractional reduction in force at each stage under the current FFMP. The
+#: Montague values are read on the month-weighted mean of the monthly factor row.
+FFMP_TOTAL_REDUCTIONS = {
+    "nyc": (0.15, 0.30, 0.35),
+    "montague": tuple(
+        1.0 - float(np.mean(row))
+        for row in _DEFAULT_FLOW_TARGET_FACTORS["montague"][4:]),
+}
+
+#: Montague reduction per unit of NYC reduction at each stage under the current
+#: FFMP; ``ffmp_sync`` holds these ratios.
+SYNC_MONTAGUE_RATIOS = tuple(
+    m / n for m, n in zip(FFMP_TOTAL_REDUCTIONS["montague"],
+                          FFMP_TOTAL_REDUCTIONS["nyc"]))
+
+#: Smallest NYC step ``ffmp_sync`` allows at a stage: the FFMP's own smallest step.
+SYNC_MIN_NYC_STEP = 0.05
+#: Largest NYC step at L3 / L4 / L5 in ``ffmp_sync``, summing to
+#: NYC_MAX_TOTAL_REDUCTION.
+_SYNC_NYC_STEP_UPPER = (0.20, 0.20, 0.10)
+
+
+def async_curtailment_values(party: str, totals) -> dict:
+    """``ffmp_async`` variable values giving a party these total reductions.
+
+    Args:
+        party: ``"nyc"`` or ``"montague"``.
+        totals: Total reduction in force at L3, L4 and L5 (non-decreasing).
+
+    Returns:
+        Dict of DV name -> value. A fraction of a zero reduction is set to 0.
+    """
+    l3, l4, l5 = totals
+    return {
+        f"{party}_total_reduction": l5,
+        f"{party}_reduction_fraction_L4": l4 / l5 if l5 > 0.0 else 0.0,
+        f"{party}_reduction_fraction_L3": l3 / l4 if l4 > 0.0 else 0.0,
+    }
+
+
+def _async_curtailment_specs(party: str, max_total: float) -> OrderedDict:
+    """``ffmp_async`` DV specs of one party.
+
+    The total reduction is the one in force at L5; each fraction is the share of
+    the next stage's reduction already in force. Reductions therefore never fall
+    as drought worsens, and the full depth is reachable at any stage.
+
+    Args:
+        party: ``"nyc"`` or ``"montague"``.
+        max_total: Upper bound of the total reduction.
+
+    Returns:
+        OrderedDict of DV name -> spec, baselines at the current FFMP.
+    """
+    baseline = async_curtailment_values(party, FFMP_TOTAL_REDUCTIONS[party])
+    return OrderedDict(
+        (name, {
+            "baseline": value,
+            "bounds": [0.0, max_total if name.endswith("total_reduction") else 1.0],
+            "units": "fraction",
+        })
+        for name, value in baseline.items()
+    )
+
+
+def _async_totals(params: dict) -> dict:
+    """Total reductions by party and stage from ``ffmp_async`` parameters."""
+    totals = {}
+    for party in ("nyc", "montague"):
+        l5 = params[f"{party}_total_reduction"]
+        l4 = params[f"{party}_reduction_fraction_L4"] * l5
+        l3 = params[f"{party}_reduction_fraction_L3"] * l4
+        totals[party] = (l3, l4, l5)
+    return totals
+
+
+def _sync_totals(params: dict) -> dict:
+    """Total reductions by party and stage from ``ffmp_sync`` parameters."""
+    nyc = tuple(np.cumsum(
+        [params[f"nyc_allocation_reduction_{stage}"]
+         for stage in CURTAILMENT_STAGES]).tolist())
+    return {
+        "nyc": nyc,
+        "montague": tuple(r * n for r, n in zip(SYNC_MONTAGUE_RATIOS, nyc)),
+    }
+
+
+# Formulation specifications. "decision_variables" maps each DV name to
+# {"baseline", "bounds", "units"}; "curtailment" decodes the NYC and Montague
+# total reductions from a parameter dict.
+FFMP_ASYNC = {
+    "description": "FFMP rule structure, asynchronous NYC and Montague curtailment",
+    "decision_variables": OrderedDict({
+        **_async_curtailment_specs("nyc", NYC_MAX_TOTAL_REDUCTION),
+        **_NJ_REDUCTION_SPECS,
+        **_ZONE_SHIFT_SPECS,
+        **FLOOD_RELEASE_SCALE_SPECS,
+        **_async_curtailment_specs("montague", MONTAGUE_MAX_TOTAL_REDUCTION),
+        **_TRENTON_REDUCTION_SPECS,
+    }),
+    "curtailment": _async_totals,
+}
+
+FFMP_SYNC = {
+    "description": "FFMP rule structure, synchronous NYC and Montague curtailment",
+    "decision_variables": OrderedDict({
+        **{f"nyc_allocation_reduction_{stage}": {
+            "baseline": baseline,
+            "bounds": [SYNC_MIN_NYC_STEP, upper],
+            "units": "fraction",
+        } for stage, baseline, upper in zip(
+            CURTAILMENT_STAGES, (0.15, 0.15, 0.05), _SYNC_NYC_STEP_UPPER)},
+        **_NJ_REDUCTION_SPECS,
+        **_ZONE_SHIFT_SPECS,
+        **FLOOD_RELEASE_SCALE_SPECS,
+        **_TRENTON_REDUCTION_SPECS,
+    }),
+    "curtailment": _sync_totals,
+}
 
 ###############################################################################
 # Formulation factory
 ###############################################################################
 
-def generate_ffmp_formulation(n_zones=None):
-    """Generate an FFMP formulation, optionally with variable zone resolution.
+def generate_ffmp_formulation(n_zones: int) -> dict:
+    """Generate an FFMP formulation with N storage zones.
 
-    With n_zones=None (default), returns the standard 32-DV formulation
-    matching the 2017 FFMP's 7 drought levels (level1a..level5).
-
-    With n_zones=N, generates an N-zone variant where:
+    The variant has:
     - N storage zone boundary curves are optimized (zone_1..zone_N)
     - N+1 drought levels (zone_0=normal, zone_1..zone_N=drought)
     - Allocation-reduction DVs only included for levels where the
@@ -423,14 +503,11 @@ def generate_ffmp_formulation(n_zones=None):
     - N=6 is equivalent to the standard 7-level FFMP in zone count
 
     Args:
-        n_zones: Number of storage zone boundary curves, or None for standard.
+        n_zones: Number of storage zone boundary curves.
 
     Returns:
         Dict with "description" and "decision_variables" keys.
     """
-    if n_zones is None:
-        return FFMP_FORMULATION
-
     # Default 7-level baselines for interpolation
     default_nyc_factors = [1_000_000, 1_000_000, 1_000_000, 1_000_000,
                            0.85, 0.70, 0.65]

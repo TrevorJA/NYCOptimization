@@ -13,9 +13,9 @@
 # All arguments pass through to explore_results.py. The default set is
 # {slug}_merged.set; pass --set-file for a single seed before the merge.
 #
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
-#       workflow/supplemental/figures/explore_results.sh --scenario historic --slug ffmp_obj8 \
-#       --set-file outputs/historic/ffmp_obj8/sets/seed_01_ffmp_obj8.set --skip-timeseries
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
+#       workflow/supplemental/figures/explore_results.sh --scenario historic --slug ffmp_async_obj8 \
+#       --set-file outputs/historic/ffmp_async_obj8/sets/seed_01_ffmp_async_obj8.set --skip-timeseries
 #
 # Sizing: reads one set of at most a few thousand rows; about a minute on 2 cores.
 #

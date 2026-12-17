@@ -4,7 +4,7 @@ ensemble-size diagnostics.
 Pure post-processing of the Layer-A tables (``ensemble_size_hazard.py``) and
 the Layer-B library (``ensemble_size_library_run.py``); nothing simulates.
 Design, pre-registered criteria, and the figure list:
-``docs/notes/methods/ensemble_size_diagnostics.md``.
+``docs/notes/methods/scenario_design/ensemble_size_diagnostics.md``.
 
 Layer A (from tables):  A1 hf_tail_share_vs_n, A2 hf_coverage_vs_n,
                         A3 np_ladder, A4 ps_tail_sampling, A5 descriptor_convergence

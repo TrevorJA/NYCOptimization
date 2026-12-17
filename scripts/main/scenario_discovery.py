@@ -939,7 +939,7 @@ def run(formulation: str, designs: list[str], reeval_tag: str | None,
 def main() -> None:
     """CLI. Identifiers only — settings live in module constants / env."""
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--formulation", default="ffmp")
+    p.add_argument("--formulation", default="ffmp_async")
     p.add_argument("--reeval-tag", default=None,
                    help="Re-eval ensemble preset id (default: configured E_test).")
     p.add_argument("--seed", type=int, default=None)

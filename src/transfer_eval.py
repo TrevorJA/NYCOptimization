@@ -1,7 +1,7 @@
 """transfer_eval.py - Evaluate a design's Pareto set on another design's search ensemble.
 
 The driver behind the transfer-evaluation matrix
-(``docs/notes/methods/transfer_evaluation.md``). One work unit is one policy
+(``docs/notes/methods/scenario_design/transfer_evaluation.md``). One work unit is one policy
 evaluated on one target ensemble; the MPI task farm in
 ``scripts/supplemental/transfer_evaluation_run.py`` distributes units over
 ranks and this module owns everything about what a unit is, how it is
@@ -289,7 +289,7 @@ def evaluate_unit(dv_vector, cell: TransferCell, obj_set, formulation: str,
         dv_vector: ``(n_vars,)`` decision variables.
         cell: The cell being evaluated (supplies the target spec).
         obj_set: The active annual-unit ``ObjectiveSet``.
-        formulation: Formulation name (``"ffmp"``).
+        formulation: Formulation name (``"ffmp_async"``).
         realization_batch: Realizations per Pywr model build; None defers to
             ``config.SEARCH_REALIZATION_BATCH``.
 
@@ -677,7 +677,7 @@ def write_moea_set_file(path: Path, dvs: np.ndarray, borg_obj: np.ndarray,
         path: Output path.
         dvs: ``(n, n_vars)`` decision variables.
         borg_obj: ``(n, n_objs)`` objectives, Borg orientation (all minimized).
-        problem: MOEAFramework problem name (e.g. ``drb_ffmp``).
+        problem: MOEAFramework problem name (e.g. ``drb_ffmp_async``).
 
     Returns:
         The output path.

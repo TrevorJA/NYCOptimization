@@ -2,7 +2,7 @@
 layout.py - Figure-level composition helpers shared by the figure sequence.
 
 ``style.py`` remains the entity/label/rcParams authority; this module owns the
-COMPOSITION conventions every manuscript-tier figure shares: column-true
+COMPOSITION conventions every main-tier figure shares: column-true
 widths, panel lettering, one shared-legend placement, one colorbar helper,
 the design legend, and the mandatory criteria footer. Builders that use these
 helpers agree on geometry by construction instead of by copy-paste.

@@ -11,7 +11,7 @@
 #SBATCH --error=logs/hf_design_metrics_%j.err
 
 # Design metrics of the Hazard Filling (HF) search ensemble
-# (docs/notes/methods/hf_design_metrics.md; SI Text S4). Zero simulation: on
+# (docs/notes/methods/scenario_design/hf_design_metrics.md; SI Text S4). Zero simulation: on
 # hazard images alone, replays the HF selection from its recorded seed, solves
 # the exact minimum-total-displacement assignment (certified) for the gap of
 # the sequential rule, and scores coverage (minimax distance, per-axis KS to

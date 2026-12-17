@@ -53,7 +53,7 @@ HIGHLIGHTED_RULE_PREFIX = "diverse_"
 # --------------------------------------------------------------------------- #
 # Reference sets and selection tables
 # --------------------------------------------------------------------------- #
-def read_reference_set(path: Path, formulation: str = "ffmp",
+def read_reference_set(path: Path, formulation: str = "ffmp_async",
                        bound_tol: float = 1e-9) -> np.ndarray:
     """Load a Borg/MOEAFramework ``.set`` file and validate its DV layout.
 
@@ -135,7 +135,7 @@ class PolicySet:
 
     def __init__(self, policies: "dict[str, np.ndarray]",
                  labels: "dict[str, list] | None" = None,
-                 formulation: str = "ffmp", source: str = ""):
+                 formulation: str = "ffmp_async", source: str = ""):
         n_vars = get_n_vars(formulation)
         self.policies: "OrderedDict[str, np.ndarray]" = OrderedDict()
         for name, dv in policies.items():
@@ -158,7 +158,7 @@ class PolicySet:
     @classmethod
     def from_reference_set(cls, set_file: Path, rows: "list[int]",
                            labels: "dict[int, list] | None" = None,
-                           formulation: str = "ffmp") -> "PolicySet":
+                           formulation: str = "ffmp_async") -> "PolicySet":
         """Policies given by 0-based row indices of a reference set.
 
         Args:
@@ -183,7 +183,7 @@ class PolicySet:
 
     @classmethod
     def from_selection_csv(cls, set_file: Path, selection_csv: Path,
-                           formulation: str = "ffmp",
+                           formulation: str = "ffmp_async",
                            highlighted_only: bool = True) -> "PolicySet":
         """Rows of an ``explore_results`` selection table.
 
@@ -221,17 +221,17 @@ class PolicySet:
 # --------------------------------------------------------------------------- #
 # Simulation and persistence
 # --------------------------------------------------------------------------- #
-def default_run_dir(scenario: str = "historic", slug: str = "ffmp_obj8",
+def default_run_dir(scenario: str = "historic", slug: str = "ffmp_async_obj8",
                     tag: str = "selected_policies") -> Path:
     """Conventional output directory of a policy-set simulation.
 
     Full-model HDF5 runs are ~140 MB each; on Anvil the directory should be a
-    symlink into projects space (see ``ANVIL_NOTES.md``).
+    symlink into projects space (see ``docs/hpc/ANVIL_NOTES.md``).
     """
     return OUTPUTS_DIR / scenario / slug / "timeseries" / tag
 
 
-def simulate_or_load(dv: np.ndarray, hdf5: Path, formulation: str = "ffmp", *,
+def simulate_or_load(dv: np.ndarray, hdf5: Path, formulation: str = "ffmp_async", *,
                      use_trimmed: bool = False, overwrite: bool = False,
                      load_existing: bool = True, results_sets: "list | None" = None,
                      log=print) -> "tuple[dict | None, bool]":

@@ -31,12 +31,12 @@ set -euo pipefail
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}/workflow/_common.sh"
 nycopt_setup_env
 nycopt_source_env_file required
+nycopt_resolve_formulation
 # Ensemble-draw identifier (same contract as steps 07/10).
 export NYCOPT_ENSEMBLE_DRAW="${DRAW:-${NYCOPT_ENSEMBLE_DRAW:-0}}"
 nycopt_pin_threads
 
 : "${NYCOPT_REEVAL_ENSEMBLE_PRESET:?set the chunked master slug explicitly, e.g. etest_kn_50yr_n12500}"
-FORMULATION="${FORMULATION:-ffmp}"
 SEED="${SEED:-}"
 
 ARGS="--formulation ${FORMULATION}"

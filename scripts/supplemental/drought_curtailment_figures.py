@@ -9,8 +9,8 @@ the selected policies. Figure-only: it reads the HDF5 runs and never simulates.
 The default run directory holds the baseline and solution 108 of the historic
 merged set under a constant 800 MGD NYC demand:
 
-    sbatch --export=ALL,HDF5_USE_FILE_LOCKING=FALSE,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
-        workflow/supplemental/figures/sim_selected_policies.sh --slug ffmp_obj8 \
+    sbatch --export=ALL,HDF5_USE_FILE_LOCKING=FALSE,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
+        workflow/supplemental/figures/sim_selected_policies.sh --slug ffmp_async_obj8 \
         --rows 108 --tag constant_max_s0108 --trimmed --nyc-demand constant_max
 
 Outputs ``drought_curtailment_{tag}_{start}_{end}.png`` and the plotted series
@@ -59,7 +59,7 @@ def _label(name: str) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--scenario", default="historic")
-    ap.add_argument("--slug", default="ffmp_obj8")
+    ap.add_argument("--slug", default="ffmp_async_obj8")
     ap.add_argument("--tag", default="constant_max_s0108",
                     help="policy-set tag under .../timeseries/")
     ap.add_argument("--run-dir", default=None,

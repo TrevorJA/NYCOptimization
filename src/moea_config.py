@@ -230,7 +230,7 @@ MOEA_CONFIGS: dict[str, MOEAConfig] = {
               "measurement only).",
     ),
     # Hopper counterpart of `production` for the historic single-trace search
-    # (HOPPER_NOTES.md): the same 4 islands, NFE budgets and snapshot interval
+    # (docs/hpc/HOPPER_NOTES.md): the same 4 islands, NFE budgets and snapshot interval
     # on two 96-core EPYC nodes, 4 x 46 workers + 4 island masters + 1
     # controller = 189 ranks (`--nodes=2 --ntasks-per-node=96`). The worker
     # count per island differs from `production` (382), so its sets land under

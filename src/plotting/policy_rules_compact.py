@@ -160,7 +160,7 @@ _DOY = pr._DOY
 # ---------------------------------------------------------------------------
 
 def extract_rules(dv_vector: Optional[np.ndarray],
-                  formulation: str = "ffmp") -> dict:
+                  formulation: str = "ffmp_async") -> dict:
     """Rule structures of one policy, in the forms the compact panels plot.
 
     Extends :func:`src.plotting.policy_rules.extract_rules` with the percent
@@ -551,7 +551,7 @@ def _side_legend(lax: Axes, handles: Sequence, labels: Sequence[str],
 
 def plot_policy_rules_compact(
     dv_vector: Optional[np.ndarray] = None,
-    formulation: str = "ffmp",
+    formulation: str = "ffmp_async",
     candidate_label: str = "Pareto policy",
     output_file: Optional[Path] = None,
 ) -> Figure:
@@ -616,7 +616,7 @@ def plot_policy_rules_compact(
 
 def plot_policy_rules_grid(
     policies: Sequence[tuple],
-    formulation: str = "ffmp",
+    formulation: str = "ffmp_async",
     output_file: Optional[Path] = None,
     legend: str = "side",
 ) -> Figure:

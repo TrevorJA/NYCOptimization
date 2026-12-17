@@ -51,20 +51,21 @@ GUIDE_COLOR = "0.88"
 #: Titles match ``policy_rules_compact.TITLES``.
 GROUPS = {
     "div":     ("Diversion curtailments",
-                "added reduction per drought level (fraction of allocation)"),
+                "reduction by drought level (fraction of allocation)"),
     "zones":   ("Storage-zone boundary curves",
                 "plateau shift (fraction of capacity); timing shift (days)"),
     "spill":   ("Spill-mitigation releases",
                 "multiplier on the flood-zone release schedule"),
     "tgt":     ("Flow-target reductions",
-                "added reduction per drought level (fraction of the normal target)"),
+                "reduction by drought level (fraction of the normal target)"),
     "other":   ("Other decision variables", ""),
 }
 
 #: Groups drawn in the left column; the rest stack in the right column.
 LEFT_GROUPS = ("div", "zones")
 
-_PARTY = {"nyc": "NYC", "nj": "NJ"}
+_PARTY = {"nyc": "NYC", "nj": "NJ", "montague": "Montague"}
+_PARTY_GROUP = {"nyc": "div", "montague": "tgt"}
 _PLATEAU = {"lower": "low plateau", "upper": "high plateau"}
 
 
@@ -83,6 +84,12 @@ def describe_variable(name: str) -> tuple:
         ``(group_key, row_label, unit_suffix)``; an unrecognized name falls in
         the ``other`` group under its raw name.
     """
+    if m := re.fullmatch(r"(nyc|montague)_total_reduction", name):
+        return _PARTY_GROUP[m[1]], f"{_PARTY[m[1]]}, L5 total", ""
+    if m := re.fullmatch(r"(nyc|montague)_reduction_fraction_L(\d)", name):
+        k = int(m[2])
+        return (_PARTY_GROUP[m[1]],
+                f"{_PARTY[m[1]]}, L{k} share of L{k + 1}", "")
     if m := re.fullmatch(r"(nyc|nj)_allocation_reduction_(L\w+)", name):
         return "div", f"{_PARTY[m[1]]}, {_zone(m[2])}", ""
     if m := re.fullmatch(r"zone_vshift_(level\w+?)_(lower|upper)", name):
@@ -144,7 +151,7 @@ def _stack_offsets(x_in: np.ndarray, step: float, reach: float) -> np.ndarray:
 
 def plot_dv_distributions(
     dv: np.ndarray,
-    formulation: str = "ffmp",
+    formulation: str = "ffmp_async",
     highlight_mask: np.ndarray | None = None,
     *,
     all_label: str = "all policies",

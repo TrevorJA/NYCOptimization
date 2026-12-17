@@ -16,7 +16,7 @@ deduplicated by exact DV vector and each unique policy is simulated once;
 per-set outputs are mapped back from the unique table. The
 incumbent FFMP policy is added as ``baseline`` (``--no-baseline`` drops it).
 Unique policies are dealt round-robin over the MPI ranks; one evaluation is
-about 24 s on an EPYC core and 110 s on a loaded Xeon core (HOPPER_NOTES.md).
+about 24 s on an EPYC core and 110 s on a loaded Xeon core (docs/hpc/HOPPER_NOTES.md).
 
 Outputs, under ``outputs/{scenario}/{slug}/reeval/historic_nyc_demand_{demand}/``:
 
@@ -272,7 +272,7 @@ def write_outputs(out_dir: Path, sets, policy_ids, dv_unique, members,
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--formulation", default="ffmp")
+    ap.add_argument("--formulation", default="ffmp_async")
     ap.add_argument("--demand", choices=DEMAND_CHOICES, default="constant_max",
                     help="NYC demand source (historical = search control run)")
     ap.add_argument("--set-files", nargs="+", default=None,
@@ -293,7 +293,7 @@ def main() -> None:
     if SEARCH_ENSEMBLE_SPEC is None or SEARCH_ENSEMBLE_SPEC.is_ensemble:
         raise SystemExit(
             "constant_demand_reeval: the active design is not the historic single "
-            "trace; source workflow/envs/ffmp_obj8_historic_production.env")
+            "trace; source workflow/envs/ffmp_async_obj8_historic_production.env")
 
     scenario = active_scenario_name()
     slug = derive_slug(args.formulation)

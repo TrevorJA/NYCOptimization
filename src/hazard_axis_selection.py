@@ -1,7 +1,7 @@
 """hazard_axis_selection.py - Choice of the hazard-filling selection axes.
 
 Chooses which n in {4, 5, 6} of the candidate hazard metrics the hazard-filling
-design fills (``docs/notes/methods/hazard_axis_selection.md``). The candidate
+design fills (``docs/notes/methods/scenario_design/hazard_axis_selection.md``). The candidate
 axes are the continuous metrics of the 21-metric hazard image (an
 integer-valued metric cannot carry the N Latin hypercube strata). An admissible
 set holds no two metrics with Spearman ``|rho| >= HAXSEL_PAIR_RHO`` on any

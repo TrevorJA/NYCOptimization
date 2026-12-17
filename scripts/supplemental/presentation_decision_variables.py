@@ -1,7 +1,7 @@
 """Presentation figures and the rules animation for the decision-variable slides.
 
 Draws the 2017 FFMP rules beside the range each decision-variable group can
-reach, one figure per slide of ``docs/decision_variable_slides.pptx``. Every
+reach, one figure per slide of ``docs/presentations/decision_variable_slides.pptx``. Every
 range is read off the evaluation model (``dvs_to_config`` at the bounds of
 ``src.formulations``), so the figures move with the formulation. Runs on the
 local machine (no wrapper under ``workflow/``).
@@ -26,7 +26,7 @@ Usage (from repo root, venv active):
     python scripts/supplemental/presentation_decision_variables.py
     python scripts/supplemental/presentation_decision_variables.py --animate
     python scripts/supplemental/presentation_decision_variables.py --animate \\
-        --set-file outputs/historic/ffmp_obj8/sets/ffmp_obj8_merged.set
+        --set-file outputs/historic/ffmp_async_obj8/sets/ffmp_async_obj8_merged.set
 """
 
 from __future__ import annotations
@@ -62,10 +62,11 @@ from src.simulation import (_CFS_TO_MGD,  # noqa: E402
                             compute_constraint_violations)
 
 OUT_DIR = scfg.PRESENTATION_FIGURES_DIR
-FORMULATION = "ffmp"
+FORMULATION = "ffmp_async"
 #: Name prefixes of the flow-target reduction decision variables.
-FLOW_TARGET_PREFIXES = ("montague_flow_target_reduction",
-                        "trenton_flow_target_reduction")
+FLOW_TARGET_PREFIXES = ("montague_", "trenton_")
+#: Name prefixes of the diversion reduction decision variables.
+DIVERSION_PREFIXES = ("nyc_", "nj_")
 
 #: Slide palette: the deck's navy carries the searchable range everywhere.
 NAVY = "#152C47"
@@ -261,8 +262,7 @@ def _envelope(rows: Sequence[np.ndarray]) -> tuple:
 
 def fig_diversions() -> Figure:
     """Staged NYC (3 DVs) and NJ (2 DVs) diversion reductions, in MGD."""
-    prefixes = ("nyc_allocation_reduction", "nj_allocation_reduction")
-    rules = group_rules(prefixes)
+    rules = group_rules(DIVERSION_PREFIXES)
     idx = [prc.ZONES7.index(z) for z in prc.CURT_ZONES]
     fig, axes = plt.subplots(1, 2, figsize=(7.9, 4.1))
     fig.subplots_adjust(left=0.105, right=0.985, top=0.88, bottom=0.3,
@@ -438,8 +438,7 @@ def fig_rules_baseline() -> Figure:
 DV_GROUPS = [
     ("Rule curve\nvertical shifts", ("zone_vshift",)),
     ("Rule curve\ntemporal shifts", ("zone_tshift",)),
-    ("Diversion\nreductions", ("nyc_allocation_reduction",
-                               "nj_allocation_reduction")),
+    ("Diversion\nreductions", DIVERSION_PREFIXES),
     ("Flow target\nreductions", FLOW_TARGET_PREFIXES),
     ("Spill mitigation\nreleases", ("flood_release_scale",)),
 ]

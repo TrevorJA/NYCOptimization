@@ -21,7 +21,7 @@ The contribution is `hazard_filling`, an MOEA evaluation ensemble whose members 
 2. `monte_carlo` — N × L drawn i.i.d. from the stationary generator, frozen across the search; the random-sampling control (Quinn et al. 2017; Zatarain Salazar et al. 2017).
 3. `hazard_filling` **(novel)** — LHS anchors in absolute, robust range-scaled hazard space (p1/p99 bounds) + nearest-neighbor snap onto an i.i.d. stationary candidate pool.
 
-Designs 2 and 3 both use N = 300 and L = 10 yr (3,000 scenario-years per evaluation, equal NFE); `historic` is deliberately unmatched. A common (N, L) is required or the selection rule is confounded with record length; N is bounded below by the marginal-coverage requirement (LHS stratifies every retained axis into N bins), with the final N fixed by the ensemble-size diagnostics (`../methods/ensemble_size_diagnostics.md`, `../methods/campaign_design.md`). Per-design precedents and the declared deviations from them are tabulated in [scenario_design_tables.md](scenario_design_tables.md), Table 3.
+Designs 2 and 3 both use N = 300 and L = 10 yr (3,000 scenario-years per evaluation, equal NFE); `historic` is deliberately unmatched. A common (N, L) is required or the selection rule is confounded with record length; N is bounded below by the marginal-coverage requirement (LHS stratifies every retained axis into N bins), with the final N fixed by the ensemble-size diagnostics (`../methods/scenario_design/ensemble_size_diagnostics.md`, `../methods/campaign_design.md`). Per-design precedents and the declared deviations from them are tabulated in [scenario_design_tables.md](scenario_design_tables.md), Table 3.
 
 **The controlled contrast.** 2 → 3: same generator, same population law, same N, same L; only the *selection rule* changes. Because a uniform random size-N subset of an i.i.d. pool has exactly the joint law of N fresh i.i.d. draws, `monte_carlo` is the *exact* statistical control for `hazard_filling`, and any difference in re-evaluated robustness is attributable to the selection rule alone. This is the Eker & Kwakkel (2018) null benchmark ("diversity-based selection did not beat random") upgraded to hazard space and a real system, with seed-replicated searches (the seed as the unit of analysis, one search draw per design) and draw-dependence measured by re-evaluating each design's final set on its other draws. `historic` anchors prevailing practice as a reference point outside the matched contrast.
 
@@ -76,6 +76,6 @@ Cited in the argument but not yet imported into `ISYGLK35`: index/metric definit
 - [DU optimization workflows](du_optimization_workflows.md) — the end-to-end DU search → re-evaluate → adapt lineage
 - [MOEA methods](moea_methods.md) — Borg/MM-Borg, diagnostics, EMODPS
 
-**Related conceptual notes:** [scenario_design_taxonomy.md](scenario_design_taxonomy.md) · [scenario_design_tables.md](scenario_design_tables.md) · [../methods/experimental_design.md](../methods/experimental_design.md)
+**Related conceptual notes:** [scenario_design_taxonomy.md](scenario_design_taxonomy.md) · [scenario_design_tables.md](scenario_design_tables.md) · [../methods/scenario_design/experimental_design.md](../methods/scenario_design/experimental_design.md)
 
 *Citations across these notes are verified against the Zotero collection `ISYGLK35`.*

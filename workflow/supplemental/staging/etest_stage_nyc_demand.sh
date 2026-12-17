@@ -18,7 +18,7 @@
 # series with the other inputs.
 #
 # Submit:
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
 #          workflow/supplemental/staging/etest_stage_nyc_demand.sh
 #
 #SBATCH --job-name=etest_stage_nyc_demand

@@ -43,7 +43,9 @@ from config import (
     NYC_DECREE_DIVERSION_CAP_MGD,
     SIM_PHASE_TIMING,
 )
-from src.formulations import get_formulation, get_var_names
+from src.formulations import (
+    get_formulation, get_var_names, n_zones_of, stagewise_params,
+)
 from src.formulations.salt_front_dvs import apply_salt_front_dvs
 from src.ts_options import build_lstm_options_block
 
@@ -336,7 +338,7 @@ def build_nzone_config(n_zones):
 # Decision Variable -> NYCOperationsConfig Conversion
 ###############################################################################
 
-def dvs_to_config(dv_vector, formulation_name="ffmp"):
+def dvs_to_config(dv_vector, formulation_name):
     """Convert a flat decision variable vector to a NYCOperationsConfig.
 
     Uses cached defaults to avoid re-reading CSVs on every evaluation.
@@ -353,19 +355,11 @@ def dvs_to_config(dv_vector, formulation_name="ffmp"):
     var_names = get_var_names(formulation_name)
     params = dict(zip(var_names, dv_vector))
 
-    if formulation_name == "ffmp":
-        base = _get_cached_defaults()
-        config = _copy.deepcopy(base)
-        _apply_ffmp_params(config, params)
-    elif formulation_name.startswith("ffmp_"):
-        n_zones = int(formulation_name.split("_")[1])
-        base = _get_cached_nzone_defaults(n_zones)
-        config = _copy.deepcopy(base)
-        _apply_nzone_ffmp_params(config, params)
+    config = _copy.deepcopy(_constraint_defaults(formulation_name))
+    if n_zones_of(formulation_name) is None:
+        _apply_ffmp_params(config, stagewise_params(formulation_name, params))
     else:
-        raise NotImplementedError(
-            f"Formulation '{formulation_name}' not yet implemented."
-        )
+        _apply_nzone_ffmp_params(config, params)
     return config
 
 
@@ -409,9 +403,11 @@ def _stash_salt_front_options(config, params: dict) -> None:
 
 
 def _apply_ffmp_params(config, params: dict):
-    """Apply Formulation A (parameterized FFMP) parameters to config.
+    """Apply ``ffmp_async`` / ``ffmp_sync`` parameters to config.
 
-    Maps flat DV parameters to NYCOperationsConfig.update_*() methods.
+    Takes the output of ``src.formulations.stagewise_params``, so both
+    formulations arrive as stage-wise steps, and maps it to
+    NYCOperationsConfig.update_*() methods.
     Method signatures verified against pywrdrb source (nyc_operations_config.py).
     """
     # Conservation releases are fixed at the FFMP defaults (the MRF baselines
@@ -421,8 +417,8 @@ def _apply_ffmp_params(config, params: dict):
     # (below).
 
     # Delivery constraints: factor arrays have 7 elements for levels 1a, 1b,
-    # 1c, 2, 3, 4, 5. The DVs are stage-wise allocation reductions (decode rule
-    # in src/formulations/ffmp.py): effective factor = 1 minus the running sum
+    # 1c, 2, 3, 4, 5. The steps are stage-wise allocation reductions:
+    # effective factor = 1 minus the running sum
     # (NYC L3-L5, NJ L4-L5). NYC L1a-L2 defaults are 1,000,000 (unconstrained),
     # NJ L1a-L3 defaults are 1.0; both must come from config.constants.
     defaults = config.constants
@@ -744,13 +740,10 @@ _CONSTRAINT_VIOLATION_TOL = 1e-9
 
 def _constraint_defaults(formulation_name: str):
     """Return the cached pristine defaults config for a formulation."""
-    if formulation_name == "ffmp":
-        return _get_cached_defaults()
-    if formulation_name.startswith("ffmp_"):
-        return _get_cached_nzone_defaults(int(formulation_name.split("_")[1]))
-    raise NotImplementedError(
-        f"Formulation '{formulation_name}' not yet implemented."
-    )
+    get_formulation(formulation_name)  # raises on an unregistered name
+    n_zones = n_zones_of(formulation_name)
+    return (_get_cached_defaults() if n_zones is None
+            else _get_cached_nzone_defaults(n_zones))
 
 
 def _flood_zone_ordering_violation(cfg, params: dict) -> float:
@@ -783,8 +776,7 @@ def _flood_zone_ordering_violation(cfg, params: dict) -> float:
     return total
 
 
-def compute_constraint_violations(dv_vector,
-                                  formulation_name: str = "ffmp") -> list:
+def compute_constraint_violations(dv_vector, formulation_name: str) -> list:
     """Compute the DV-SPACE formal Borg constraint violations for a DV vector.
 
     Pure DV arithmetic on the cached defaults config (no model build or
@@ -796,7 +788,7 @@ def compute_constraint_violations(dv_vector,
 
     Args:
         dv_vector: Array-like of decision variable values.
-        formulation_name: "ffmp" or "ffmp_N".
+        formulation_name: A registered formulation or "ffmp_N".
 
     Returns:
         Single-element list [flood_zone_ordering]. Violations at or below
@@ -833,7 +825,7 @@ class nyc_demand_sensitivity:
 
     Example:
         with nyc_demand_sensitivity("constant_max"):
-            objs = evaluate(dv, "ffmp", objective_set=obj_set)
+            objs = evaluate(dv, "ffmp_async", objective_set=obj_set)
     """
 
     def __init__(self, source: str):
@@ -1802,7 +1794,7 @@ def _ensemble_units_tensor(nyc_config, ensemble_spec, objective_set,
     return units, [o.name for o in ens_objs]
 
 
-def evaluate_annual_units(dv_vector, formulation_name="ffmp", objective_set=None,
+def evaluate_annual_units(dv_vector, formulation_name, objective_set=None,
                           ensemble_spec=None, realization_batch=None):
     """Per-realization stage-(i) annual-metric tensor in NATURAL units.
 
@@ -1916,7 +1908,7 @@ def _resampled_eval_spec(pool_spec, eval_count):
     return with_indices_override(pool_spec, drawn)
 
 
-def evaluate(dv_vector, formulation_name="ffmp", objective_set=None,
+def evaluate(dv_vector, formulation_name, objective_set=None,
              ensemble_spec=None, realization_batch=None):
     """Full evaluation pipeline: DVs -> simulation -> objectives.
 

@@ -22,7 +22,7 @@ two grey catchments.
 
 Run::
 
-    python -m src.plotting.network_schematic            # -> figures/manuscript/
+    python -m src.plotting.network_schematic            # -> papers/$NYCOPT_PAPER/figures/main/
     python -m src.plotting.network_schematic --out my_stub
 """
 
@@ -38,8 +38,6 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Iterable, Optional, Sequence
-
-import config
 
 # ---------------------------------------------------------------------------
 # Canvas and style (user unit = 1 pt)
@@ -525,12 +523,19 @@ def build_network_schematic(ctx, out_stub: Path, table_dir: Path) -> list[Path]:
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[1])
-    p.add_argument("--out", type=Path,
-                   default=config.MANUSCRIPT_FIG_DIR / "fig01_network_schematic",
-                   help="output stub (extension added)")
+    p.add_argument("--out", type=Path, default=None,
+                   help="output stub (extension added); default: the figure's "
+                        "registered stub in the NYCOPT_PAPER paper folder")
     p.add_argument("--title", default="", help="optional panel label")
     args = p.parse_args(argv)
-    for path_ in write_schematic(args.out, args.title):
+    out = args.out
+    if out is None:
+        from src.figures.registry import by_name
+        from src.papers import get_paper
+        paper = get_paper()
+        spec = by_name(paper, "network_schematic")
+        out = spec.out_dir(paper) / spec.stem
+    for path_ in write_schematic(out, args.title):
         print(path_)
     return 0
 

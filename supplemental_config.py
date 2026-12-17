@@ -114,8 +114,8 @@ def configure_historic_env() -> None:
 #: RNG seed for the Latin-hypercube DV sample (reproducibility).
 SEED: int = 42
 
-#: Formulation whose DV bounds define the sampling space ("ffmp" or "ffmp_N").
-FORMULATION: str = "ffmp"
+#: Formulation whose DV bounds define the sampling space ("ffmp_async" or "ffmp_N").
+FORMULATION: str = "ffmp_async"
 
 #: Number of random DV vectors; the FFMP baseline is added as an extra
 #: reference row. N ~ 200-500 gives stable Spearman estimates for the
@@ -221,7 +221,7 @@ def configure_epsilon_env() -> None:
 EPS_SEED: int = 42
 
 #: Formulation whose DV bounds + constraints define the feasible region.
-EPS_FORMULATION: str = "ffmp"
+EPS_FORMULATION: str = "ffmp_async"
 
 #: Number of FEASIBLE random policies (the FFMP baseline is added as an extra
 #: reference row, id -1). 512 sits in the doc's 200-500+ stable-IQR range and
@@ -373,7 +373,7 @@ PACKING_STAGGER_MAX_S: int = 30
 
 #: Formulation whose baseline DVs are evaluated (per-eval cost is set by model
 #: size x timesteps, not DV values).
-PACKING_FORMULATION: str = "ffmp"
+PACKING_FORMULATION: str = "ffmp_async"
 
 # ---------------------------------------------------------------------------
 # Stage B — MM Borg strong scaling
@@ -467,7 +467,7 @@ ENSEMBLE_COST_L_GRID: "tuple[int, ...]" = (5, 10, 20, 30)
 #: Formulation whose baseline DVs are evaluated. Per-eval cost is set by model
 #: size x timesteps x scenarios, not by DV values; identical DVs across ranks
 #: also make the objective vector byte-comparable (a free correctness check).
-ENSEMBLE_COST_FORMULATION: str = "ffmp"
+ENSEMBLE_COST_FORMULATION: str = "ffmp_async"
 
 #: Cap on the per-rank start stagger (rank r sleeps min(r, cap) s before its
 #: first eval), decorrelating the ranks' memory-access phases.
@@ -747,7 +747,7 @@ DETERMINISM_PERTURB_FRAC: float = 0.05
 DETERMINISM_SEED: int = 73
 
 #: Formulation under test.
-DETERMINISM_FORMULATION: str = "ffmp"
+DETERMINISM_FORMULATION: str = "ffmp_async"
 
 #: Staged ensemble fixture for the ensemble paths. Defaults to the local
 #: 5-realization x 50-yr Kirsch-Nowak fixture (src/local_test_ensemble.py);
@@ -958,7 +958,7 @@ FLOODOBJ_N_POLICIES: int = 24
 FLOODOBJ_SWEEP_POINTS: int = 9
 
 #: Formulation whose bounds/constraints define the policy population.
-FLOODOBJ_FORMULATION: str = "ffmp"
+FLOODOBJ_FORMULATION: str = "ffmp_async"
 
 #: Ensemble pass fixture: the local KN stationary test ensemble
 #: (src/local_test_ensemble.py); the run script verifies the staged flood-node
@@ -1041,7 +1041,7 @@ def configure_dcv_env() -> None:
 
 
 #: Formulation whose default decision variables are the current FFMP policy.
-DCV_FORMULATION: str = "ffmp"
+DCV_FORMULATION: str = "ffmp_async"
 
 #: Pywr-DRB commit whose shipped historic CSV, regressions and staged fixture
 #: demand used the USGS gauge-sum covariate (the "old" variant). ``run.py``
@@ -1373,7 +1373,7 @@ def rtol_table_path(name: str) -> Path:
 
 ###############################################################################
 # Hazard-support decomposition of the E_test design contrast (HSD)
-# (docs/notes/methods/hazard_support_decomposition.md)
+# (docs/notes/methods/scenario_design/hazard_support_decomposition.md)
 #
 # Decomposes the hazard_filling - monte_carlo difference on E_test by
 # where each SOW sits relative to the stationary candidate pool's hazard
@@ -1443,7 +1443,7 @@ HSD_HAZFILL_SLUGS: tuple = tuple(f"hazfill_stat_abs_10yr_n100_d{k}"
 #: filenames.
 HSD_REEVAL_TAG: str = os.environ.get("NYCOPT_HSD_REEVAL_TAG",
                                      campaign_reeval_preset())
-HSD_FORMULATION: str = "ffmp"
+HSD_FORMULATION: str = "ffmp_async"
 
 # ---------------------------------------------------------------------------
 # Support definition (PRE-REGISTERED; methods note section 2)
@@ -1567,7 +1567,7 @@ HEX_TABLES_DIR: Path = HEX_OUTPUT_ROOT / "tables"
 
 ###############################################################################
 # Ensemble-size diagnostics: a statistically grounded minimum N (ESD)
-# (docs/notes/methods/ensemble_size_diagnostics.md; SI Texts S4/S5)
+# (docs/notes/methods/scenario_design/ensemble_size_diagnostics.md; SI Texts S4/S5)
 #
 # Layer A: selection-level hazard-space representativeness vs N on the P=1e6
 #   pool images. Layer B: a per-realization annual-unit library (ESD_N_POLICIES
@@ -1665,10 +1665,12 @@ ESD_TAIL_QUANTILES: tuple = (90.0, 99.0)
 # Policy set and library (Layer B)
 # ---------------------------------------------------------------------------
 #: Formulation of every policy in the set (the campaign FFMP).
-ESD_FORMULATION: str = "ffmp"
+ESD_FORMULATION: str = "ffmp_async"
 
 #: The epsilon-filtered merged reference sets whose UNION the per-objective
-#: bests and nearest neighbours are drawn from (MC rows before HF rows).
+#: bests and nearest neighbours are drawn from (MC rows before HF rows). These hold
+#: superseded 36-variable policies, which the loaders refuse; point them at current
+#: sets before rerunning.
 ESD_POLICY_SET_FILES: "dict[str, Path]" = {
     "monte_carlo": _PROJECT_DIR / "outputs" / "monte_carlo"
     / "ffmp_obj8" / "sets" / "ffmp_obj8_merged_eps20260812.set",
@@ -1804,7 +1806,7 @@ def esd_library_path() -> Path:
 
 ###############################################################################
 # Transfer evaluation across scenario-design search ensembles (TEV)
-# (docs/notes/methods/transfer_evaluation.md)
+# (docs/notes/methods/scenario_design/transfer_evaluation.md)
 #
 # Builds the (source optimization) x (target ensemble) matrix over the three
 # campaign designs. Each design's adopted Pareto-approximate set is evaluated
@@ -1866,9 +1868,10 @@ TEV_RETRY_FAILED: bool = os.environ.get("NYCOPT_TEV_RETRY_FAILED", "0") == "1"
 # Inputs
 # ---------------------------------------------------------------------------
 #: Formulation of every policy in every set (the campaign FFMP; 32 DVs).
-TEV_FORMULATION: str = "ffmp"
+TEV_FORMULATION: str = "ffmp_async"
 
-#: MOEA slug the campaign sets live under.
+#: MOEA slug the sets below live under. They hold superseded 36-variable policies,
+#: which the loaders refuse; point these at current sets before rerunning.
 TEV_SLUG: str = "ffmp_obj8"
 
 #: The adopted epsilon-refiltered merged sets, one per source optimization.
@@ -1891,7 +1894,7 @@ TEV_TARGETS: "tuple[tuple[str, int], ...]" = (
 )
 
 #: Own-draw cells (each matched design's set on its own d1), the SI
-#: draw-sensitivity item at TODO.md. Declared so the driver can run them as one
+#: draw-sensitivity item at papers/scenario_design/TODO.md. Declared so the driver can run them as one
 #: extra submission; NOT part of the default cell list. Enable with
 #: NYCOPT_TEV_INCLUDE_DRAWS=1.
 TEV_INCLUDE_DRAWS: bool = os.environ.get("NYCOPT_TEV_INCLUDE_DRAWS", "0") == "1"
@@ -1998,7 +2001,7 @@ def tev_cell_dir(source: str, target_slug: str) -> Path:
 
 ###############################################################################
 # Hazard Filling (HF) design metrics (HFM)
-# (docs/notes/methods/hf_design_metrics.md; drivers
+# (docs/notes/methods/scenario_design/hf_design_metrics.md; drivers
 #  scripts/supplemental/hf_design_metrics_run.py and hf_design_metrics_figures.py;
 #  wrapper workflow/supplemental/design_diagnostics/hf_design_metrics.sh)
 #
@@ -2128,7 +2131,7 @@ def hfm_figure_path(name: str) -> Path:
 ###############################################################################
 # Hazard-selector diagnostics: metric redundancy, selection-set profile and
 # truncation summary (SELDIAG)
-# (docs/notes/methods/hazard_selector_diagnostics.md; driver
+# (docs/notes/methods/scenario_design/hazard_selector_diagnostics.md; driver
 #  scripts/supplemental/diagnose_hazard_selectors.py)
 #
 # Pool slug, N, seed counts, prefix and mode remain the driver's NYCOPT_SELDIAG_*
@@ -2168,7 +2171,7 @@ SELDIAG_FAR_TARGET_DISTANCE: float = 0.25
 
 ###############################################################################
 # Hazard-axis selection (HAXSEL)
-# (docs/notes/methods/hazard_axis_selection.md; drivers
+# (docs/notes/methods/scenario_design/hazard_axis_selection.md; drivers
 #  scripts/supplemental/hazard_axis_selection_run.py and
 #  hazard_axis_selection_figures.py; wrapper workflow/supplemental/design_diagnostics/hazard_axis_selection.sh)
 #

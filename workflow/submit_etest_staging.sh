@@ -63,7 +63,7 @@ while [[ $# -gt 0 ]]; do
 done
 [[ " ${BUILD_STEPS[*]} " == *" ${FROM} "* ]] || { echo "ERROR: --from must be one of: ${BUILD_STEPS[*]} (got '${FROM}')" >&2; exit 2; }
 
-ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env
+ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env
 VARIANT="${NYCOPT_ETEST_VARIANT:-kn}"
 S=workflow/supplemental/staging
 EXPORT="ALL,NYCOPT_ENV_FILE=${ENV_FILE},NYCOPT_ETEST_VARIANT=${VARIANT}"

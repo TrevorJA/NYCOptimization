@@ -150,7 +150,7 @@ def test_simulation_reads_the_staged_scaled_demand(staged):
     from src.formulations import get_baseline_values
     from src.simulation import dvs_to_config, run_simulation_ensemble_inmemory
 
-    nyc_config = dvs_to_config(np.array(get_baseline_values("ffmp")), formulation_name="ffmp")
+    nyc_config = dvs_to_config(np.array(get_baseline_values("ffmp_async")), formulation_name="ffmp_async")
     data = run_simulation_ensemble_inmemory(nyc_config, staged["spec"])
     assert len(data) == 4
     realized = staged["realized"].set_index("global_id")

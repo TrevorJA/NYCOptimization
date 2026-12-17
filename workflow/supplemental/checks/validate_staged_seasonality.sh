@@ -11,7 +11,7 @@
 #   NYCOPT_SEASVAL_MAX_REAL  realizations pooled for the cycle (default 50)
 #
 # Submit (from repo root):
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_monte_carlo_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_monte_carlo_production.env \
 #          workflow/supplemental/checks/validate_staged_seasonality.sh
 #   sbatch --export=ALL,NYCOPT_SEASVAL_SLUG=etest_kn_50yr_n12500 \
 #          workflow/supplemental/checks/validate_staged_seasonality.sh

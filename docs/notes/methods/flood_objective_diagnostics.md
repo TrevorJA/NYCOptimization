@@ -10,7 +10,7 @@ counts are registered diagnostics. Evidence: one local simulation pass
 trimmed model) plus zero-simulation re-scorings of the Pywr-DRB flood-gauge
 diagnostic experiment
 (`../Pywr-DRB/experiments/nyc_flood_gauge_diagnostics/`, post-fix 2000–2023
-run). Terminology per `docs/notes/terminology.md`.*
+run). Terminology per `docs/notes/code_glossary.md`.*
 
 ---
 

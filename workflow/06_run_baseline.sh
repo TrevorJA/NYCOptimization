@@ -12,9 +12,9 @@
 # which needs NYCOPT_REEVAL_ENSEMBLE_PRESET set to an unchunked preset.
 #
 # Submit (from repo root):
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_historic_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_historic_production.env \
 #          workflow/06_run_baseline.sh
-#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_obj8_monte_carlo_production.env \
+#   sbatch --export=ALL,NYCOPT_ENV_FILE=workflow/envs/ffmp_async_obj8_monte_carlo_production.env \
 #          workflow/06_run_baseline.sh --search-ensemble
 #
 #SBATCH --job-name=baseline

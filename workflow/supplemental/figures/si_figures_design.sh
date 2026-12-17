@@ -23,7 +23,7 @@
 # A study whose results are absent is skipped with a message, not an error.
 #
 # Companion drivers:
-#   workflow/13_main_figures.sh                  main-manuscript figure sequence
+#   workflow/13_main_figures.sh                  a paper's main-text figure sequence
 #   workflow/supplemental/figures/si_figures_results.sh  SI figures needing campaign output
 #
 # Environment:

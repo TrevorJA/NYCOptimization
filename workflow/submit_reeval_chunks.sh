@@ -17,9 +17,11 @@
 #                on the MPI partition, for a short wall.
 #   <design>     historic | monte_carlo | hazard_filling_stationary (aliases
 #                hist, mc, hf): the installed equal-NFE reference set
-#                outputs/<design>/ffmp_obj8/sets/ffmp_obj8_merged.set on the
+#                outputs/<design>/ffmp_async_obj8/sets/ffmp_async_obj8_merged.set on the
 #                MPI partition, batch 25, merge deferred to step 11 (submitted
 #                with --dependency=afterok).
+#   --formulation NAME  ffmp_async (default) | ffmp_sync: whose reference set of
+#                <design> is re-evaluated (ignored for the baseline)
 #   --nodes N    node count (design default 8); sets only the wall
 #   --no-merge   submit step 10 only (a resumed pass after a truncated one)
 #   --merge-only submit step 11 only (after the last resumed pass)
@@ -34,7 +36,7 @@
 # E_test, so a 500-realization chunk is 20 units; src/chunk_reeval.py). One
 # policy on 25 chunks is therefore 500 units and can use 500 ranks.
 #
-# Cost basis (measured on Anvil; ANVIL_NOTES.md, 2026-11-05 audit of the
+# Cost basis (measured on Anvil; docs/hpc/ANVIL_NOTES.md, 2026-11-05 audit of the
 # August jobs): one policy on one chunk (500 realizations x 50 yr) is ~80
 # rank-minutes and 1.27-1.33 SU at 128 single-threaded ranks per node (jobs
 # 19845823/19845825/19859233, 2026-08-13; node RSS 197 GB at batch 50). Batch
@@ -59,7 +61,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 source workflow/cluster.sh
 
 usage() {
-    sed -n '2,51p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,53p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit "${1:-2}"
 }
 
@@ -69,12 +71,14 @@ TARGET_ARG="$1"; shift
 DRY_RUN=false
 NODES=""
 MODE=both          # both | sim | merge
+FORMULATION=ffmp_async
 EXTRA_ARGS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --dry-run)    DRY_RUN=true ;;
         --nodes)      shift; NODES="${1:?--nodes needs a count}" ;;
         --nodes=*)    NODES="${1#--nodes=}" ;;
+        --formulation) shift; FORMULATION="${1:?--formulation needs a name}" ;;
         --no-merge)   MODE=sim ;;
         --merge-only) MODE=merge ;;
         -h|--help)    usage 0 ;;
@@ -130,13 +134,13 @@ GUARD_SECONDS=$(( BLOCK_SECONDS + 60 ))   # NYCOPT_CHUNK_UNIT_SECONDS: unit wall
 [[ -d logs ]] || mkdir -p logs   # the #SBATCH --output paths require it
 
 if [[ "${TARGET}" == "baseline" ]]; then
-    ENV_FILE="workflow/envs/ffmp_obj8_historic_production.env"
+    ENV_FILE="workflow/envs/ffmp_async_obj8_historic_production.env"
     POLICIES="baseline"
     N_POLICIES=1
     [[ "${MODE}" == "both" ]] || { echo "ERROR: --no-merge / --merge-only apply to a design; the baseline cube merges in-job" >&2; exit 2; }
 else
-    ENV_FILE="workflow/envs/ffmp_obj8_${TARGET}_production.env"
-    POLICIES="outputs/${TARGET}/ffmp_obj8/sets/ffmp_obj8_merged.set"
+    ENV_FILE="workflow/envs/${FORMULATION}_obj8_${TARGET}_production.env"
+    POLICIES="outputs/${TARGET}/${FORMULATION}_obj8/sets/${FORMULATION}_obj8_merged.set"
     [[ -f "${POLICIES}" ]] || { echo "ERROR: installed reference set not found: ${POLICIES} (run step 08 --merge --install first)" >&2; exit 2; }
     N_POLICIES="$(grep -cve '^#' -e '^[[:space:]]*$' "${POLICIES}" || true)"
     [[ "${N_POLICIES}" -ge 1 ]] || { echo "ERROR: ${POLICIES} holds no policy rows" >&2; exit 2; }

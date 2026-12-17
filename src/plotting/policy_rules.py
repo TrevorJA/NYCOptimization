@@ -475,7 +475,7 @@ def _figure_legend(fig, mode: str, candidate_label: str) -> None:
 
 def plot_policy_rules(
     dv_vector: np.ndarray | None = None,
-    formulation: str = "ffmp",
+    formulation: str = "ffmp_async",
     show_baseline: bool = True,
     candidate_label: str | None = None,
     output_file: Path | None = None,

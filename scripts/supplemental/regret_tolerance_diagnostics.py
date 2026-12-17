@@ -515,7 +515,7 @@ def run_pass_a(baseline_dir=None) -> dict:
             "headline": head}
 
 
-def run_pass_b(formulation: str = "ffmp", reeval_tag: str | None = None) -> dict:
+def run_pass_b(formulation: str = "ffmp_async", reeval_tag: str | None = None) -> dict:
     """Everything needing the re-evaluated policy sets. Skipped when absent."""
     import importlib.util
     spec = importlib.util.spec_from_file_location(

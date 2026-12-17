@@ -52,7 +52,7 @@ case "${DESIGN_ARG}" in
     *) echo "ERROR: unknown design '${DESIGN_ARG}'" >&2; usage 2 ;;
 esac
 
-ENV_FILE="workflow/envs/ffmp_obj8_${DESIGN}_production.env"
+ENV_FILE="workflow/envs/ffmp_async_obj8_${DESIGN}_production.env"
 [[ -f "${ENV_FILE}" ]] || { echo "ERROR: env file not found: ${ENV_FILE}" >&2; exit 2; }
 K="${NYCOPT_STAGING_DRAWS:-2}"
 ARRAY="0-$(( K - 1 ))"

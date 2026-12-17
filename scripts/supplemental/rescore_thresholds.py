@@ -24,7 +24,7 @@ script:
 
 Identity comes from the environment (repo rule, no CLI value flags):
 ``NYCOPT_REEVAL_TAG`` (default: the campaign E_test tag) and
-``NYCOPT_RESULTS_SLUG`` (default ``ffmp_obj8``). Source the production env file
+``NYCOPT_RESULTS_SLUG`` (default ``ffmp_async_obj8``). Source the production env file
 first so the regret tolerance ladder resolves (``NYCOPT_REGRET_TAU``).
 
 Run through ``workflow/supplemental/results_diagnostics/rescore_thresholds.sh``.

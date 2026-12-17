@@ -78,7 +78,7 @@ from src.plotting.style import (  # noqa: E402
 # blue/orange pair is CVD-safe and linestyle carries policy identity too).
 # ---------------------------------------------------------------------------
 
-BASELINE_COLOR = ARCH_COLORS["ffmp"]      # "steelblue"
+BASELINE_COLOR = ARCH_COLORS["ffmp_async"]      # "steelblue"
 CONTRAST_COLOR = "#e0801a"                # muted orange
 THRESHOLD_COLOR = "0.35"
 FAIL_ALPHA = 0.16

@@ -1,6 +1,6 @@
 """hf_design_metrics_run.py - Design metrics of the Hazard Filling (HF) search ensemble.
 
-Supplemental diagnostic (docs/notes/methods/hf_design_metrics.md; SI Text S4).
+Supplemental diagnostic (docs/notes/methods/scenario_design/hf_design_metrics.md; SI Text S4).
 Computes, on hazard images alone (no simulation), the measurable properties
 that define the HF design, every one in the selector's own p1/p99 range-scaled
 coordinates and against the candidate ensemble the selection drew from:
