@@ -2,46 +2,42 @@
 
 The decision vector parameterizes the 2017 FFMP rule structure
 (`src/formulations/ffmp.py`; applied to the model in `src/simulation.py`). Two
-formulations share every rule group except the curtailment of the NYC diversion
-and the Montague flow target:
+formulations have the same 32 variables and differ only in the phased reductions
+of the NYC diversion and the Montague flow target:
 
-- **`ffmp_async`, 32 variables** (both papers): NYC and Montague are each
-  curtailed by any amount at any drought stage, or not at all, independently.
-- **`ffmp_sync`, 29 variables** (FFMP re-optimization paper, `historic` design):
-  both are curtailed at every drought stage, Montague in the FFMP's proportion
-  to NYC.
+- **`ffmp_async`** (both papers): at each drought stage either, both or neither is
+  reduced further, independently.
+- **`ffmp_sync`** (FFMP re-optimization paper, `historic` design): both are reduced
+  further at every drought stage, each by at least 2.5 % (`MIN_REDUCTION_STEP`).
+
+The reasons for this form are in
+`docs/notes/code_implementation/curtailment_formulations_plan.md`.
 
 The current FFMP policy is feasible in both, and every `ffmp_sync` policy is
-also an `ffmp_async` policy (`src.formulations.sync_to_async`).
+also an `ffmp_async` policy.
 Variable-resolution variants `ffmp_N` share the group structure with
 zone-indexed names and stage-wise reductions throughout. The FFMP source for
 every table and section cited below is `docs/Appendix_A_FFMP-20180716-Final.pdf`.
 
-**Curtailment variables, `ffmp_async`**
+**NYC and Montague phased-reduction variables (6)**. Each is the further reduction
+made on entry to a drought stage (a *step*), in percent of the 1954 Decree value
+(800 mgd; 1,750 cfs).
 
-| Group | DVs | Names | FFMP value | Bounds |
-|---|---|---|---|---|
-| Total reduction, in force at L5 | 2 | `{nyc,montague}_total_reduction` | NYC 0.35; Montague 0.1595 | NYC [0, 0.50]; Montague [0, 0.45] |
-| Share of the L5 reduction in force at L4 | 2 | `{nyc,montague}_reduction_fraction_L4` | NYC 0.857; Montague 0.716 | [0, 1] |
-| Share of the L4 reduction in force at L3 | 2 | `{nyc,montague}_reduction_fraction_L3` | 0.50 each | [0, 1] |
-
-**Curtailment variables, `ffmp_sync`**
-
-| Group | DVs | Names | FFMP value | Bounds |
-|---|---|---|---|---|
-| NYC allocation reductions (L3–L5) | 3 | `nyc_allocation_reduction_L{3,4,5}` | 0.15 / 0.15 / 0.05 | [0.05, 0.20] / [0.05, 0.20] / [0.05, 0.10] |
-| Montague | 0 | tied to NYC (below) | | |
+| Quantity | Names | Current FFMP (L3 / L4 / L5) | Upper bounds | Lower bound, `ffmp_async` | Lower bound, `ffmp_sync` | Lowest value permitted |
+|---|---|---|---|---|---|---|
+| NYC diversion | `nyc_allocation_reduction_L{3,4,5}` | 15 / 15 / 5 % | 25 / 20 / 10 % | 0 % | 2.5 % | 600 / 440 / 360 mgd |
+| Montague flow target | `montague_flow_target_reduction_L{3,4,5}` | 5.7 / 5.7 / 4.5 % | 15 / 15 / 10 % | 0 % | 2.5 % | 1,488 / 1,225 / 1,050 cfs |
 
 **Variables shared by both (26)**
 
 | Group | DVs | Names | Baseline | Bounds | Units |
 |---|---|---|---|---|---|
-| NJ allocation reductions (L4–L5) | 2 | `nj_allocation_reduction_L{4,5}` | 0.10 / 0.10 | [0, 0.20] / [0, 0.15] | fraction (stage-wise reduction) |
+| NJ allocation reductions (L4–L5) | 2 | `nj_allocation_reduction_L{4,5}` | 10 / 10 | [0, 20] / [0, 15] | % of 100 mgd (stage-wise reduction) |
 | Storage-zone low-plateau (void) shifts | 6 | `zone_vshift_{level}_lower` | 0.0 | L1b [-0.10,0.025]; L1c–L5 [-0.10,0.10] | fraction of capacity |
 | Storage-zone high-plateau (refill) shifts (L3–L5 only) | 3 | `zone_vshift_{level}_upper` | 0.0 | [-0.10, 0.10] | fraction of capacity |
 | Storage-zone temporal shifts (one per curve) | 6 | `zone_tshift_{level}` | 0.0 | [-30, 30] | days |
 | Flood-zone spill-mitigation release scales | 6 | `flood_release_scale_{l1a,l1b}_{res}` | 1.0 | L1a: [0.5, 1.35/1.20/1.55] per reservoir; L1b: [0.5, 2.0] | multiplier |
-| Trenton flow-target reductions (L3–L5) | 3 | `trenton_flow_target_reduction_L{3,4,5}` | 0.10 / 0 / 0 | [0, 0.20] / [0, 0.10] / [0, 0.10] | fraction (stage-wise reduction) |
+| Trenton flow-target reductions (L3–L5) | 3 | `trenton_flow_target_reduction_L{3,4,5}` | 10 / 0 / 0 | [0, 20] / [0, 10] / [0, 10] | % of 3,000 cfs (stage-wise reduction) |
 
 The six storage-zone boundary curves (`level1b`…`level5`) are trapezoids: a low
 plateau (fall/winter void), a rising ramp, a high plateau (spring/summer refill
@@ -54,52 +50,51 @@ and timing. Splitting the vertical shift by plateau decouples void depth from
 the refill target while preserving the trapezoidal shape; each knob maps to a
 visible flat segment, so the change stays stakeholder-legible.
 
-Reductions are fractions of the Decree allocation (diversions) and of the normal
-flow target (Montague and Trenton). With `R_k` the total reduction in force at
-stage `k`, the delivery factor is `1 − R_k`.
+Reductions are in percent of the 1954 Decree value (800 and 100 mgd diversions, 1,750 cfs
+at Montague) and, at Trenton, of the Water Code's 3,000 cfs flow objective. They are
+converted to fractions once, when a vector is applied to the model
+(`reductions_to_fractions`). Below, `R_k` is the total reduction in force at stage `k`
+as a fraction, and the delivery factor is `1 − R_k`.
 
-- **Stage-wise variables** (`*_reduction_L{k}`): each is the ADDITIONAL reduction
-  on entry to its stage, and `R_k` is their running sum.
-- **`ffmp_async`, NYC and Montague**: `R_L5` is the total reduction,
-  `R_L4 = fraction_L4 × R_L5` and `R_L3 = fraction_L3 × R_L4`, so the full
-  depth is reachable at any stage.
-- **`ffmp_sync`, Montague**: `R_Montague,k = ρ_k × R_NYC,k`, with `ρ_k` the ratio
-  of the two under the current FFMP (0.381 / 0.381 / 0.456 at L3 / L4 / L5,
-  computed from the default tables as `SYNC_MONTAGUE_RATIOS`).
+- **Every reduction variable** (`*_reduction_L{k}`) is a step: the FURTHER
+  reduction made on entry to its stage. `R_k` is the running sum of the steps.
+- **Minimum step, NYC and Montague**: a step below 2.5 % is applied as zero
+  (`apply_minimum_step`), which can occur only in `ffmp_async`. In `ffmp_sync` the
+  lower bound excludes it.
 
-In every form a deeper stage never has a smaller reduction, so stage monotonicity
-is structural, with no clamp and no Borg constraint. The FFMP values decode to
+Every step is non-negative, so the total reduction never falls from one stage to
+the next and stage monotonicity is structural, with no clamp and no Borg
+constraint. The FFMP values decode to
 the negotiated factors (NYC 0.85 / 0.70 / 0.65 at L3/L4/L5; NJ 0.90 / 0.80 at
 L4/L5). NYC L1a–L2 and NJ L1a–L3 remain effectively unconstrained (model
-defaults). `src.formulations.stagewise_params` converts either formulation to
-stage-wise steps, which `src/simulation.py` writes to the model tables.
+defaults).
 
 Flow-target reductions are read on the mean of the stage's monthly factor row. With
-`R_k` the running sum of reductions at stage `k`, the decoded row is
-
-    factor_m = min((1 − R_k) × default_m / mean(default_k), 1.0)
-
+`R_k` the running sum of reductions at stage `k`, the row mean is `1 − R_k`
 (`_apply_flow_target_reductions` in `src/simulation.py`). The mean is
 month-weighted: each calendar month counts equally.
 
 - The L3 and L4 rows and every Trenton row are flat in the FFMP, so they
   decode to `1 − R_k` in every month.
 - The Montague L5 row is seasonal (1,350 cfs December to April, 1,600 cfs May
-  to August, 1,500 cfs September to November). The decode keeps that shape
-  around a mean of `1 − R_5`.
+  to August, 1,500 cfs September to November). Its reduction in month `m` is
+
+      R_5 + min(s_5 / s_FFMP, R_5 / r, 1) × (r_m − r)
+
+  with `s_5` the L5 step, `s_FFMP` = 4.5 % the FFMP's own L5 step, `r_m` the
+  FFMP reduction in month `m` and `r` = 16.0 % its mean. The seasonal pattern
+  enters with the L5 step: a zero step keeps the L4 target in every month, and
+  a step of at least 4.5 % applies the full FFMP pattern. `R_5 / r` keeps every
+  month at or below 1,750 cfs.
 - The FFMP values decode to the FFMP table: Montague 0.9429 /
   0.8857 at L3 / L4 and a row mean of 0.8405 at L5; Trenton 0.90 at every
   stage.
 - The row mean never rises from one stage to the next. Single months can: from
   May to August the Montague L5 target exceeds the L4 target, as it does in the
-  FFMP itself (1,600 cfs against 1,550 cfs).
-- The cap at 1.0 holds an adjusted target at or below the normal target. It
-  binds only on the Montague L5 row, when the cumulative reduction is below
-  about 0.08. The row mean then sits below `1 − R_5`. With zero cumulative
-  reduction the May to November targets return to the Decree value and the
-  December to April target stays at 0.918 of it (about 1,606 cfs). In
-  `ffmp_sync` the cap binds from May to August when the NYC total at L5 is below
-  about 0.177, so synchrony is defined on the annual mean, not on every month.
+  FFMP itself (1,600 cfs against 1,550 cfs). The rise is never more than the
+  FFMP's own 50 cfs.
+- Synchrony in `ffmp_sync` is therefore defined on the annual mean, not on every
+  month.
 
 Fixed (never decision variables): the conservation releases (the reservoir
 MRF baselines of 122.8 / 64.63 / 48.47 MGD, the FFMP Table 4a base rates,
@@ -122,25 +117,22 @@ release works and spillway.
   No active objective measures the tailwater habitat these releases protect,
   so the search has no basis for moving them and they stay at the negotiated
   schedules.
-- **Maximum total reductions**: `NYC_MAX_TOTAL_REDUCTION` = 0.50 and
-  `NJ_MAX_TOTAL_REDUCTION` = 0.35 in `src/formulations/ffmp.py` (delivery factors
-  no lower than 0.50 and 0.65), and `MONTAGUE_MAX_TOTAL_REDUCTION` = 0.45 and
-  `TRENTON_MAX_TOTAL_REDUCTION` = 0.40. These allow renegotiation-scale
+- **Maximum total reductions**: `NYC_MAX_TOTAL_REDUCTION` = 55 % and
+  `NJ_MAX_TOTAL_REDUCTION` = 35 % in `src/formulations/ffmp.py` (delivery factors
+  no lower than 0.45 and 0.65), and `MONTAGUE_MAX_TOTAL_REDUCTION` = 40 % and
+  `TRENTON_MAX_TOTAL_REDUCTION` = 40 %. These allow renegotiation-scale
   curtailment of each party without near-total curtailment of any.
 
   | Gauge | Maximum total reduction | Flow at that depth | FFMP's own lowest value (Table 2) |
   |---|---|---|---|
-  | Montague | 0.45 | about 963 cfs (L5 row mean; lowest month 883 cfs) | 1,100 cfs |
-  | Trenton | 0.40 | 1,800 cfs | 2,500 cfs |
+  | Montague | 40 % | 1,050 cfs (L5 annual mean; 929 cfs December to April) | 1,100 cfs |
+  | Trenton | 40 % | 1,800 cfs | 2,500 cfs |
 
-- **`ffmp_async`, NYC and Montague**: zero to the maximum at every stage. Whether a
-  curtailment earns its keep is measured by the objectives, not imposed by the
-  bounds.
-- **`ffmp_sync`, NYC**: the lower bound of 0.05 is the FFMP's smallest step
-  (`SYNC_MIN_NYC_STEP`). It makes a curtailment at every stage part of the
-  definition, so no synchronous policy can skip one; the FFMP's L5 step sits on
-  it. The uppers sum to 0.50. The tie then gives Montague a total reduction of
-  0.019 to 0.076 at L3, 0.038 to 0.152 at L4 and 0.068 to 0.228 at L5.
+- **NYC and Montague steps**: the upper bounds are the FFMP step plus 5 to 10 percentage points,
+  so a policy can exceed every current step, and they sum to the maximum total.
+  The lower bound is 0 in `ffmp_async` and 2.5 % in `ffmp_sync`, where no policy
+  can skip a stage. The minimum step is a modeling heuristic, common to both
+  quantities.
 - **NJ and Trenton stage-wise reductions**: lower bound 0; upper bound = FFMP
   increment + headroom, with the summed uppers equal to the maximum total. The
   Trenton L4 and L5 baselines sit on the lower bound, because the FFMP reduces the
@@ -190,7 +182,6 @@ Feasibility is handled three ways, matched to where each condition lives:
   policy is operationally valid:
   - Storage-zone curves: monotonic ordering enforced after shifts.
   - Flood zones: effective L1b ≤ L1a; effective rates capped at Table 5.
-  - Flow targets: monthly factors capped at 1.0 (the normal target).
 - **Formal Borg constraints** — the flood-zone condition is additionally
   posed to the optimizer, and a post-simulation reliability floor is
   appended after evaluation (below).

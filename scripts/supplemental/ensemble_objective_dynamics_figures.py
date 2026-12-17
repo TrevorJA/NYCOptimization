@@ -54,10 +54,6 @@ from src.formulations import (  # noqa: E402
     get_constraint_names,
     get_var_names,
 )
-from src.formulations.ffmp import (  # noqa: E402
-    FFMP_TOTAL_REDUCTIONS,
-    async_curtailment_values,
-)
 from src.local_test_ensemble import (  # noqa: E402
     LOCAL_TEST_ENSEMBLE_SLUG,
     ensure_local_test_ensemble,
@@ -86,7 +82,7 @@ REFRESH = os.environ.get("NYCOPT_ENSOBJDYN_REFRESH", "").strip() in ("1", "true"
 # Storage-conservative contrast levers (identical to the single-trace suite so
 # the two are directly comparable): release less toward the Montague/Trenton
 # flow targets and enter conservation zones at higher storage.
-_CONTRAST_TARGET_REDUCTION = 0.05  # added flow-target reduction on entry to each stage
+_CONTRAST_TARGET_REDUCTION = 5.0   # added flow-target reduction on entry to each stage (%)
 _CONTRAST_ZONE_VSHIFT = 0.03       # zone_vshift_* additive offset, frac of capacity (baseline 0.0)
 
 
@@ -108,13 +104,8 @@ def build_contrast_dv(formulation: str = FORMULATION) -> np.ndarray:
     names = get_var_names(formulation)
     lower, upper = get_bounds(formulation)
     dv = get_baseline_values(formulation).astype(float).copy()
-    montague = async_curtailment_values("montague", [
-        total + k * _CONTRAST_TARGET_REDUCTION
-        for k, total in enumerate(FFMP_TOTAL_REDUCTIONS["montague"], start=1)])
     for i, name in enumerate(names):
-        if name in montague:
-            dv[i] = montague[name]
-        elif "_flow_target_reduction_" in name:
+        if "_flow_target_reduction_" in name:
             dv[i] += _CONTRAST_TARGET_REDUCTION
         elif name.startswith("zone_vshift_"):
             dv[i] = _CONTRAST_ZONE_VSHIFT

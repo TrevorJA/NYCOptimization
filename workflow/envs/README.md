@@ -57,7 +57,7 @@ supplemental re-evaluation and scenario-discovery wrappers), by family:
   matched files set `NYCOPT_SEARCH_REALIZATION_BATCH=150`; otherwise identical
   except for `NYCOPT_SCENARIO_DESIGN` and header comments
   (`docs/notes/methods/campaign_design.md`).
-  `ffmp_sync_obj8_historic_production.env` is the synchronous-curtailment search
+  `ffmp_sync_obj8_historic_production.env` is the synchronous phased-reduction search
   of the FFMP re-optimization paper. The asynchronous historic file is also the
   identity the non-MOEA steps (E_test staging, baselines, checks) take.
 - **Hopper historic search** — `ffmp_async_obj8_historic_hopper_2x96.env`: the

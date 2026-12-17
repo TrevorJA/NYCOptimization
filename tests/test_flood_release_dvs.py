@@ -4,7 +4,7 @@ Covers the `_apply_flood_release_scaling` pipeline via `dvs_to_config`:
 season-invariant multipliers on the default flood-zone factor rows, the
 fixed conservation-zone rows, the Table 5 cap, the L1b <= L1a monotonicity
 clamp, and the audited bound set. The NYC and Montague curtailment variables
-are covered in tests/test_curtailment_formulations.py and the flow-target
+are covered in tests/test_phased_reductions.py and the flow-target
 reductions in tests/test_flow_target_reductions.py.
 """
 
@@ -68,7 +68,7 @@ def test_dv_registry():
     ]
     start = names.index("zone_tshift_level5") + 1
     assert names[start:start + 6] == expected
-    assert names[start + 6] == "montague_total_reduction"
+    assert names[start + 6] == "montague_flow_target_reduction_L3"
     assert not any("flood_max" in n for n in names)
     # MRF baselines are fixed constants, not DVs
     assert not any(n.startswith("mrf_cannonsville") or n.startswith("mrf_pep")
@@ -82,7 +82,7 @@ def test_dv_registry():
 
 def test_recommended_bounds():
     """Lock in the bounds of the rule groups both formulations share (NYC and
-    Montague bounds are in tests/test_curtailment_formulations.py, Trenton
+    Montague bounds are in tests/test_phased_reductions.py, Trenton
     bounds in tests/test_flow_target_reductions.py)."""
     from src.formulations import get_formulation
     dvs = get_formulation("ffmp_async")["decision_variables"]
@@ -106,7 +106,7 @@ def test_recommended_bounds():
     # NJ allocation reductions: baselines strictly interior, summed uppers at
     # the worst-case cumulative curtailment.
     nj = [dvs[f"nj_allocation_reduction_{stage}"] for stage in ("L4", "L5")]
-    assert [spec["bounds"] for spec in nj] == [[0.0, 0.20], [0.0, 0.15]]
+    assert [spec["bounds"] for spec in nj] == [[0.0, 20.0], [0.0, 15.0]]
     assert all(0.0 < spec["baseline"] < spec["bounds"][1] for spec in nj)
     assert sum(spec["bounds"][1] for spec in nj) \
         == pytest.approx(NJ_MAX_TOTAL_REDUCTION)
@@ -117,9 +117,9 @@ def test_allocation_reduction_cumulative_decode():
     delivery factor is 1 minus the running sum of reductions."""
     cfg = dvs_to_config(
         _dv("ffmp_sync",
-            nyc_allocation_reduction_L3=0.1, nyc_allocation_reduction_L4=0.1,
-            nyc_allocation_reduction_L5=0.1,
-            nj_allocation_reduction_L4=0.05, nj_allocation_reduction_L5=0.15),
+            nyc_allocation_reduction_L3=10.0, nyc_allocation_reduction_L4=10.0,
+            nyc_allocation_reduction_L5=10.0,
+            nj_allocation_reduction_L4=5.0, nj_allocation_reduction_L5=15.0),
         "ffmp_sync",
     )
     assert float(cfg.constants["level3_factor_delivery_nyc"]) \

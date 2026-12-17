@@ -24,8 +24,8 @@ from config import FFMP_VR_N_SWEEP
 
 #: Human-readable name for each formulation.
 ARCH_LABELS: dict[str, str] = {
-    "ffmp_async": "Asynchronous curtailment",
-    "ffmp_sync":  "Synchronous curtailment",
+    "ffmp_async": "Asynchronous reductions",
+    "ffmp_sync":  "Synchronous reductions",
 }
 for _n in FFMP_VR_N_SWEEP:
     ARCH_LABELS[f"ffmp_{_n}"] = f"FFMP (N={_n} zones)"

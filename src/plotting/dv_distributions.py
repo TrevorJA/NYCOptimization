@@ -51,21 +51,20 @@ GUIDE_COLOR = "0.88"
 #: Titles match ``policy_rules_compact.TITLES``.
 GROUPS = {
     "div":     ("Diversion curtailments",
-                "reduction by drought level (fraction of allocation)"),
+                "reduction by drought level (% of allocation)"),
     "zones":   ("Storage-zone boundary curves",
                 "plateau shift (fraction of capacity); timing shift (days)"),
     "spill":   ("Spill-mitigation releases",
                 "multiplier on the flood-zone release schedule"),
     "tgt":     ("Flow-target reductions",
-                "reduction by drought level (fraction of the normal target)"),
+                "reduction by drought level (% of the normal target)"),
     "other":   ("Other decision variables", ""),
 }
 
 #: Groups drawn in the left column; the rest stack in the right column.
 LEFT_GROUPS = ("div", "zones")
 
-_PARTY = {"nyc": "NYC", "nj": "NJ", "montague": "Montague"}
-_PARTY_GROUP = {"nyc": "div", "montague": "tgt"}
+_PARTY = {"nyc": "NYC", "nj": "NJ"}
 _PLATEAU = {"lower": "low plateau", "upper": "high plateau"}
 
 
@@ -84,14 +83,8 @@ def describe_variable(name: str) -> tuple:
         ``(group_key, row_label, unit_suffix)``; an unrecognized name falls in
         the ``other`` group under its raw name.
     """
-    if m := re.fullmatch(r"(nyc|montague)_total_reduction", name):
-        return _PARTY_GROUP[m[1]], f"{_PARTY[m[1]]}, L5 total", ""
-    if m := re.fullmatch(r"(nyc|montague)_reduction_fraction_L(\d)", name):
-        k = int(m[2])
-        return (_PARTY_GROUP[m[1]],
-                f"{_PARTY[m[1]]}, L{k} share of L{k + 1}", "")
     if m := re.fullmatch(r"(nyc|nj)_allocation_reduction_(L\w+)", name):
-        return "div", f"{_PARTY[m[1]]}, {_zone(m[2])}", ""
+        return "div", f"{_PARTY[m[1]]}, {_zone(m[2])}", " %"
     if m := re.fullmatch(r"zone_vshift_(level\w+?)_(lower|upper)", name):
         return "zones", f"{_zone(m[1])} {_PLATEAU[m[2]]}", ""
     if m := re.fullmatch(r"zone_tshift_(level\w+)", name):
@@ -99,7 +92,7 @@ def describe_variable(name: str) -> tuple:
     if m := re.fullmatch(r"flood_release_scale_(l\w+?)_(\w+)", name):
         return "spill", f"{_zone(m[1])}, {m[2].capitalize()}", ""
     if m := re.fullmatch(r"(montague|trenton)_flow_target_reduction_(L\w+)", name):
-        return "tgt", f"{m[1].capitalize()}, {_zone(m[2])}", ""
+        return "tgt", f"{m[1].capitalize()}, {_zone(m[2])}", " %"
     return "other", name, ""
 
 

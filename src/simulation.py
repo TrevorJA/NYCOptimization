@@ -43,9 +43,8 @@ from config import (
     NYC_DECREE_DIVERSION_CAP_MGD,
     SIM_PHASE_TIMING,
 )
-from src.formulations import (
-    get_formulation, get_var_names, n_zones_of, stagewise_params,
-)
+from src.formulations import get_formulation, get_var_names, n_zones_of
+from src.formulations.ffmp import apply_minimum_step, reductions_to_fractions
 from src.formulations.salt_front_dvs import apply_salt_front_dvs
 from src.ts_options import build_lstm_options_block
 
@@ -357,9 +356,10 @@ def dvs_to_config(dv_vector, formulation_name):
 
     config = _copy.deepcopy(_constraint_defaults(formulation_name))
     if n_zones_of(formulation_name) is None:
-        _apply_ffmp_params(config, stagewise_params(formulation_name, params))
+        _apply_ffmp_params(
+            config, reductions_to_fractions(apply_minimum_step(params)))
     else:
-        _apply_nzone_ffmp_params(config, params)
+        _apply_nzone_ffmp_params(config, reductions_to_fractions(params))
     return config
 
 
@@ -405,9 +405,8 @@ def _stash_salt_front_options(config, params: dict) -> None:
 def _apply_ffmp_params(config, params: dict):
     """Apply ``ffmp_async`` / ``ffmp_sync`` parameters to config.
 
-    Takes the output of ``src.formulations.stagewise_params``, so both
-    formulations arrive as stage-wise steps, and maps it to
-    NYCOperationsConfig.update_*() methods.
+    Takes the steps as applied (``src.formulations.ffmp.apply_minimum_step``), as
+    fractions (``reductions_to_fractions``), and maps them to NYCOperationsConfig.update_*() methods.
     Method signatures verified against pywrdrb source (nyc_operations_config.py).
     """
     # Conservation releases are fixed at the FFMP defaults (the MRF baselines
@@ -682,19 +681,21 @@ def _apply_flow_target_reductions(config, params: dict):
     drought stage (``L3``..``L5`` for the standard FFMP, ``zone_k`` for N-zone
     variants). A level is a stage iff its default monthly factor row falls
     below 1.0 in any month — the rule ``src/formulations/ffmp.py`` uses to
-    emit the DVs. With ``R`` the running sum of reductions at a stage, the
-    row becomes
+    emit the DVs. ``params`` holds fractions, converted from the DVs' percent by
+    ``reductions_to_fractions``. The row mean is ``1 - R``, with ``R`` the running sum of
+    reductions and every calendar month weighted equally.
 
-        factor_m = min((1 - R) * default_m / mean(default), 1.0)
+    Only Montague at L5 varies by month. Its seasonal pattern enters with the
+    L5 reduction ``s``, so a zero reduction keeps the L4 target in every month:
 
-    where the mean is month-weighted (every calendar month weighted equally).
-    A flat default row therefore decodes to ``1 - R`` in every month, and a
-    seasonal row (Montague L5) keeps its default shape around a mean of
-    ``1 - R``. The cap keeps an adjusted target at or below the Decree-fixed
-    baseline target; where it binds, the row mean sits below ``1 - R``. The
-    decoded row means are non-increasing across stages because the reductions
-    are non-negative. A missing DV key falls back to the stage's default
-    increment, so the baseline vector reproduces the default table exactly.
+        R_m = R + min(s / s0, R / r, 1) * (r_m - r)
+
+    where ``r_m`` is the default reduction in month ``m``, ``r`` its mean and
+    ``s0`` the default L5 reduction. ``R / r`` keeps every month at or below
+    the unreduced target.
+
+    A missing DV key falls back to the stage's default reduction, so the
+    baseline vector reproduces the default table.
 
     Operates on config.mrf_factors_monthly_df, which _patch_model_dict
     reads back via get_mrf_factor_profile(..., daily=False).
@@ -716,14 +717,19 @@ def _apply_flow_target_reductions(config, params: dict):
             if default.min() >= 1.0:
                 continue
             default_mean = float(np.mean(default))
+            default_reduction = prev_default_mean - default_mean
             reduction = float(params.get(
                 f"{loc}_flow_target_reduction_{level.replace('level', 'L')}",
-                prev_default_mean - default_mean,
+                default_reduction,
             ))
             prev_mean = prev_mean - reduction
-            monthly.loc[row, months] = np.minimum(
-                default * (prev_mean / default_mean), 1.0
-            )
+            factors = np.full(len(months), prev_mean)
+            if np.ptp(default) > 0.0:
+                pattern_share = min(reduction / default_reduction,
+                                    (1.0 - prev_mean) / (1.0 - default_mean),
+                                    1.0)
+                factors += pattern_share * (default - default_mean)
+            monthly.loc[row, months] = factors
             prev_default_mean = default_mean
     config.mrf_factors_monthly_df = monthly
 

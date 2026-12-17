@@ -2,13 +2,12 @@
 
 Covers the registry (`src/formulations/ffmp.py`) and the decode
 (`_apply_flow_target_reductions` via `dvs_to_config`): each stage-wise DV is the
-additional fractional reduction of a gauge's flow target on entry to a drought
-stage, the decoded monthly row is the default row rescaled to a month-weighted
-mean of 1 minus the running sum (capped at 1.0), the baseline vector
+additional percent reduction of a gauge's flow target on entry to a drought
+stage, the decoded monthly row has a month-weighted mean of 1 minus the running
+sum, the seasonal pattern enters with the stage's own reduction, the baseline vector
 reproduces the model's default tables exactly, and the summed upper bounds
-give each gauge's maximum total reduction. The Montague variables of `ffmp_async`
-and the Montague tie of `ffmp_sync` are covered in
-tests/test_curtailment_formulations.py.
+give each gauge's maximum total reduction. The rules that separate `ffmp_async`
+from `ffmp_sync` are covered in tests/test_phased_reductions.py.
 """
 
 import copy
@@ -28,14 +27,12 @@ from src.formulations import (
     get_formulation,
     get_n_vars,
     get_var_names,
-    n_zones_of,
 )
 from src.formulations.ffmp import (
     _DEFAULT_FLOW_TARGET_FACTORS,
     FLOW_TARGET_MAX_TOTAL_REDUCTION,
     MONTAGUE_MAX_TOTAL_REDUCTION,
     TRENTON_MAX_TOTAL_REDUCTION,
-    async_curtailment_values,
 )
 from src.simulation import (
     _apply_flow_target_reductions,
@@ -82,25 +79,23 @@ def test_trenton_registry(formulation):
     assert not any(n.startswith("mrf_") for n in names)
     dvs = get_formulation(formulation)["decision_variables"]
     specs = [dvs[n] for n in names[-3:]]
-    assert [s["bounds"] for s in specs] == [[0.0, 0.20], [0.0, 0.10], [0.0, 0.10]]
+    assert [s["bounds"] for s in specs] == [[0.0, 20.0], [0.0, 10.0], [0.0, 10.0]]
     # 3,000 -> 2,700 cfs, once, at L3.
-    assert [s["baseline"] for s in specs] == pytest.approx([0.10, 0.0, 0.0])
+    assert [s["baseline"] for s in specs] == pytest.approx([10.0, 0.0, 0.0])
 
 
 @pytest.mark.parametrize("formulation", FORMULATIONS)
 def test_summed_uppers_equal_the_maximum_total_reduction(formulation):
     dvs = get_formulation(formulation)["decision_variables"]
     assert (MONTAGUE_MAX_TOTAL_REDUCTION, TRENTON_MAX_TOTAL_REDUCTION) \
-        == (0.45, 0.40)
+        == (40.0, 40.0)
     for loc, depth in FLOW_TARGET_MAX_TOTAL_REDUCTION.items():
         specs = [spec for name, spec in dvs.items()
                  if name.startswith(f"{loc}_flow_target_reduction_")]
-        if loc == "montague" and n_zones_of(formulation) is None:
-            assert not specs
-            continue
         assert specs
-        assert all(spec["bounds"][0] == 0.0 for spec in specs)
-        assert all(0.0 <= spec["baseline"] <= spec["bounds"][1]
+        lower = 2.5 if (loc, formulation) == ("montague", "ffmp_sync") else 0.0
+        assert all(spec["bounds"][0] == lower for spec in specs)
+        assert all(lower <= spec["baseline"] <= spec["bounds"][1]
                    for spec in specs)
         assert sum(spec["bounds"][1] for spec in specs) == pytest.approx(depth)
 
@@ -116,13 +111,14 @@ def test_registry_table_equals_the_model_defaults():
 @pytest.mark.parametrize("formulation", FORMULATIONS)
 def test_baseline_reproduces_default_tables_exactly(formulation):
     """The baseline vector decodes to the default monthly flow-target table
-    and the default conservation-release profiles bit for bit. The two
+    and the default conservation-release profiles to rounding. The two
     flood-zone rows pass through the flood-scale renormalization and agree to
     rounding."""
     cfg = dvs_to_config(get_baseline_values(formulation), formulation)
     ref = _constraint_defaults(formulation)
-    assert np.array_equal(cfg.mrf_factors_monthly_df.to_numpy(dtype=float),
-                          ref.mrf_factors_monthly_df.to_numpy(dtype=float))
+    assert np.allclose(cfg.mrf_factors_monthly_df.to_numpy(dtype=float),
+                       ref.mrf_factors_monthly_df.to_numpy(dtype=float),
+                       rtol=0.0, atol=1e-12)
     daily, daily_ref = cfg.mrf_factors_daily_df, ref.mrf_factors_daily_df
     flood_levels = _config_levels(ref)[0][:2]
     flood = daily.index.str.startswith(tuple(f"{lvl}_factor_mrf_" for lvl in flood_levels))
@@ -137,12 +133,14 @@ def test_baseline_reproduces_default_tables_exactly(formulation):
 def test_reduction_cumulative_decode():
     """Each DV is the ADDITIONAL reduction at its stage: the row mean is 1
     minus the running sum, flat rows are flat at that value, and the seasonal
-    Montague L5 row keeps its default shape."""
+    Montague L5 row keeps its default spread between months."""
     cfg = dvs_to_config(
-        _dv(**async_curtailment_values("montague", (0.05, 0.15, 0.25)),
-            trenton_flow_target_reduction_L3=0.20,
-            trenton_flow_target_reduction_L4=0.05,
-            trenton_flow_target_reduction_L5=0.10),
+        _dv(montague_flow_target_reduction_L3=5.0,
+            montague_flow_target_reduction_L4=10.0,
+            montague_flow_target_reduction_L5=10.0,
+            trenton_flow_target_reduction_L3=20.0,
+            trenton_flow_target_reduction_L4=5.0,
+            trenton_flow_target_reduction_L5=10.0),
         "ffmp_async",
     )
     ref = _get_cached_defaults()
@@ -150,7 +148,7 @@ def test_reduction_cumulative_decode():
     assert _row(cfg, "level4", "delMontague") == pytest.approx(0.85)
     l5, l5_ref = _row(cfg, "level5", "delMontague"), _row(ref, "level5", "delMontague")
     assert l5.mean() == pytest.approx(0.75)
-    assert l5 / l5.mean() == pytest.approx(l5_ref / l5_ref.mean())
+    assert l5 - l5.mean() == pytest.approx(l5_ref - l5_ref.mean())
     assert _row(cfg, "level3", "delTrenton") == pytest.approx(0.80)
     assert _row(cfg, "level4", "delTrenton") == pytest.approx(0.75)
     assert _row(cfg, "level5", "delTrenton") == pytest.approx(0.65)
@@ -160,30 +158,50 @@ def test_reduction_cumulative_decode():
             assert np.array_equal(_row(cfg, lvl, loc_key), np.ones(12))
 
 
-def test_zero_reductions_cap_at_the_unreduced_target():
-    """Zero reductions restore the full target wherever the row is flat. The
-    seasonal Montague L5 row is capped at 1.0 in its high months and keeps a
-    residual cut in its low months (December to April)."""
+def test_zero_reductions_restore_the_unreduced_target():
+    """Without reductions every month is at the normal target, the seasonal
+    Montague L5 row included; below the default reduction the seasonal spread
+    shrinks in proportion."""
     zero = {name: 0.0 for name in get_var_names("ffmp_async")
             if name.startswith(("montague_", "trenton_"))}
     cfg = dvs_to_config(_dv(**zero), "ffmp_async")
-    ref = _get_cached_defaults()
     for loc_key in GAUGES.values():
-        for lvl in ("level3", "level4"):
+        for lvl in LEVELS[4:]:
             assert _row(cfg, lvl, loc_key) == pytest.approx(1.0)
-    assert _row(cfg, "level5", "delTrenton") == pytest.approx(1.0)
-    l5_ref = _row(ref, "level5", "delMontague")
-    l5 = _row(cfg, "level5", "delMontague")
-    assert l5 == pytest.approx(np.minimum(l5_ref / l5_ref.mean(), 1.0))
-    assert l5.max() == 1.0
-    assert l5.min() == pytest.approx(0.771428571 / l5_ref.mean())  # ~0.918
+    l5_ref = _row(_get_cached_defaults(), "level5", "delMontague")
+    half = (1.0 - l5_ref.mean()) / 2
+    cfg = dvs_to_config(
+        _dv(**{**zero, "montague_flow_target_reduction_L5": 100.0 * half}), "ffmp_async")
+    assert 1.0 - _row(cfg, "level5", "delMontague") == pytest.approx((1.0 - l5_ref) / 2)
 
 
-@pytest.mark.parametrize(
-    "formulation", [f for f in FORMULATIONS if f != "ffmp_sync"])
+def test_zero_l5_reduction_keeps_the_l4_target_in_every_month():
+    for l4 in (0.0, 5.71, 15.0):
+        cfg = dvs_to_config(_dv(montague_flow_target_reduction_L4=l4,
+                                montague_flow_target_reduction_L5=0.0), "ffmp_async")
+        assert _row(cfg, "level5", "delMontague") == pytest.approx(
+            _row(cfg, "level4", "delMontague"), abs=1e-12)
+
+
+@pytest.mark.parametrize("formulation", ["ffmp_async", "ffmp_sync"])
+def test_entering_l5_never_raises_montague_by_more_than_the_ffmp_does(formulation):
+    """The FFMP raises the May-August target by 50 cfs on entry to L5
+    (1,550 to 1,600); no in-bounds policy raises any month by more."""
+    names = [f"montague_flow_target_reduction_L{k}" for k in (3, 4, 5)]
+    specs = get_formulation(formulation)["decision_variables"]
+    lower, upper = np.array([specs[n]["bounds"] for n in names]).T
+    rng = np.random.default_rng(5)
+    for u in rng.uniform(size=(15, 3)):
+        values = dict(zip(names, lower + u * (upper - lower)))
+        cfg = dvs_to_config(_dv(formulation, **values), formulation)
+        rise = _row(cfg, "level5", "delMontague") - _row(cfg, "level4", "delMontague")
+        assert 1750.0 * rise.max() <= 50.0 + 1e-6
+
+
+@pytest.mark.parametrize("formulation", FORMULATIONS)
 def test_upper_bounds_give_the_maximum_depth(formulation):
     """All reductions at their upper bounds: the deepest stage's row mean is
-    1 minus the gauge's maximum total reduction (Montague 0.55, about 963 cfs;
+    1 minus the gauge's maximum total reduction (Montague 0.60, 1,050 cfs;
     Trenton 0.60, 1,800 cfs)."""
     names = get_var_names(formulation)
     _, upper = get_bounds(formulation)
@@ -194,7 +212,7 @@ def test_upper_bounds_give_the_maximum_depth(formulation):
     for loc, loc_key in GAUGES.items():
         row, default = _stage_rows(cfg, ref, loc_key)[-1]
         assert row.mean() == pytest.approx(
-            1.0 - FLOW_TARGET_MAX_TOTAL_REDUCTION[loc])
+            1.0 - FLOW_TARGET_MAX_TOTAL_REDUCTION[loc] / 100.0)
         # Within the reach of a 0.65 multiplier on the default row.
         assert (row >= 0.65 * default - 1e-12).all(), loc
 
@@ -212,12 +230,13 @@ def test_row_means_non_increasing_for_random_inbounds_vectors(formulation):
             means = np.array([1.0] + [row.mean() for row in rows])
             assert (np.diff(means) <= 1e-12).all(), loc
             assert all((row <= 1.0).all() for row in rows), loc
-            assert means[-1] >= 1.0 - FLOW_TARGET_MAX_TOTAL_REDUCTION[loc] - 1e-12
+            assert means[-1] >= 1.0 - FLOW_TARGET_MAX_TOTAL_REDUCTION[loc] / 100.0 - 1e-12
 
 
 def test_missing_keys_fall_back_to_the_default_increments():
     cfg = copy.deepcopy(_get_cached_defaults())
     _apply_flow_target_reductions(cfg, {})
-    assert np.array_equal(
+    assert np.allclose(
         cfg.mrf_factors_monthly_df.to_numpy(dtype=float),
-        _get_cached_defaults().mrf_factors_monthly_df.to_numpy(dtype=float))
+        _get_cached_defaults().mrf_factors_monthly_df.to_numpy(dtype=float),
+        rtol=0.0, atol=1e-12)

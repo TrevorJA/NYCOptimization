@@ -8,7 +8,7 @@ The registry is `src/papers.py`.
 
 | | `ffmp_reoptimization/` | `scenario_design/` |
 |---|---|---|
-| Focus | NYC operations: the cost of curtailing NYC and Montague together at every drought stage, against independent curtailment (`ffmp_reoptimization/scope.md`) | The hazard-filling design of the search ensemble: robustness and regret relative to the Monte Carlo and historical designs |
+| Focus | NYC operations: the cost of reducing the NYC diversion and the Montague flow target together at every drought stage, against independent phased reductions (`ffmp_reoptimization/scope.md`) | The hazard-filling design of the search ensemble: robustness and regret relative to the Monte Carlo and historical designs |
 | Target venue | Journal of Water Resources Planning and Management | Water Resources Research |
 | Scenario designs reported | `historic` | `historic`, `monte_carlo`, `hazard_filling_stationary` |
 | Formulations reported | `ffmp_async`, `ffmp_sync` | `ffmp_async` |

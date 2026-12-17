@@ -15,7 +15,7 @@ downstream target read on the same scale.
 The diversion is the simulated delivery, which under a constant 800 MGD
 demand equals the FFMP drought-stage limit unless storage is exhausted. The
 Montague target is the simulated ``mrf_target_delMontague``: the FFMP
-flow-target factors (and the searched ``montague_flow_target_reduction_*`` decision
+flow-target factors (and the searched Montague phased-reduction decision
 variables) lower it in drought stages, so each policy draws its own.
 
 Inputs come from ``src.policy_simulation.load_policy_runs`` with

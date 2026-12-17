@@ -29,9 +29,9 @@ uncertain re-evaluation ensemble, and re-evaluated robustness is the sole basis 
 
 The work is reported in two papers that share one pipeline and every method setting except that the first also searches `ffmp_sync`
 (`../papers/README.md`). The **FFMP re-optimization paper**
-(`../papers/ffmp_reoptimization/`) works on the `historic` design: what requiring NYC
-and Montague to be curtailed together at every drought stage costs, relative to
-independent curtailment (`ffmp_sync` against `ffmp_async`), and whether that cost
+(`../papers/ffmp_reoptimization/`) works on the `historic` design: what requiring the NYC
+diversion and the Montague flow target to be reduced together at every drought stage costs, relative to
+independent phased reductions (`ffmp_sync` against `ffmp_async`), and whether that cost
 persists under deep uncertainty (`../papers/ffmp_reoptimization/scope.md`). The **scenario-design paper** (`../papers/scenario_design/`) takes up RQ2,
 the comparison of the three designs, and is the paper the current manuscript draft
 describes. This page states the method common to both and the experiment of the second.

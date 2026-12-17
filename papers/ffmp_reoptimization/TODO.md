@@ -6,18 +6,11 @@ This file also holds the shared pipeline items (S), because this paper runs firs
 
 State: every pre-2026-11-04 simulation output is in `archive/` (projects space, `archive/README.md`); E_test is `etest_kn_50yr_n12500`, a 500-SOW Latin hypercube over the forcing box of the mid-century (2020 to 2059) CMIP6 projections, generated directly at that size (decisions of 2026-11-12; S1; no staging of it exists yet on either machine); presim is current; the problem JARs were built for the retired 36-variable formulation and must be rebuilt (R1); Pywr-DRB `nyc_opt` at `9619a90`, scengen `main` at `c61fef8` plus the `period` argument of the CMIP6 loaders (to be committed and pulled on every machine before the build); balance 591,765 SU. Every step is an sbatch wrapper or a submit helper under `workflow/`.
 
-### R0. Curtailment formulations (blocks R1 and D1)
+### R0. Phased-reduction formulations (blocks R1 and D1)
 
-- [ ] **[local] Investigate the synchronous and asynchronous definitions further.** The synchronous rule as implemented is provisional (2026-12-16): Montague's reduction is tied to NYC's at the FFMP ratio, with an NYC step of at least 5 % at every drought stage. Revisit before any search is submitted:
-  - whether to tie the two parties at the FFMP ratio, or to let each vary with its own minimum reduction at every stage;
-  - the size of the minimum and maximum steps that count as a small, negotiated curtailment;
-  - whether the comparison should separate independence from curtailment size, which the two formulations change together;
-  - the Montague L5 target, which the current rule leaves uncut from May to August when NYC's total reduction is below about 18 %;
-  - how to treat NYC reductions that save little water because demand is already below the reduced cap;
-  - whether to add variables that reshape the monthly flow-target rows, in place of the single annual-mean reduction at Montague L5;
-  - whether `ffmp_async` changes as well, since the scenario-design paper uses it.
+The final formulations are implemented (2026-12-17) and used by both papers: definitions in `docs/notes/methods/decision_variables.md`, reasons in `docs/notes/code_implementation/curtailment_formulations_plan.md`.
 
-  Current definitions: `docs/notes/methods/decision_variables.md`; reasoning: `scope.md`; code: `docs/notes/code_implementation/curtailment_formulations_plan.md`.
+- [ ] **[HPC] One smoke search per formulation** after the JARs are rebuilt (R1, steps i and iii). Both now have 32 variables, so any `ffmp_sync` JAR built for 29 is invalid.
 
 ### R1. HIST search and re-evaluation
 

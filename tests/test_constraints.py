@@ -130,10 +130,11 @@ def test_delivery_factors_structurally_monotone(formulation):
 
 def test_delivery_extreme_reductions_stay_in_envelope():
     # Max reductions bottom out exactly at the audited depth envelope.
-    dv = _dv(nyc_total_reduction=0.50,
-             nj_allocation_reduction_L4=0.20, nj_allocation_reduction_L5=0.15)
+    dv = _dv(nyc_allocation_reduction_L3=25.0, nyc_allocation_reduction_L4=20.0,
+             nyc_allocation_reduction_L5=10.0,
+             nj_allocation_reduction_L4=20.0, nj_allocation_reduction_L5=15.0)
     cfg = dvs_to_config(dv, "ffmp_async")
-    assert float(cfg.constants["level5_factor_delivery_nyc"]) == pytest.approx(0.50)
+    assert float(cfg.constants["level5_factor_delivery_nyc"]) == pytest.approx(0.45)
     assert float(cfg.constants["level5_factor_delivery_nj"]) == pytest.approx(0.65)
     # And the flood/reliability machinery still sees a feasible vector.
     assert compute_constraint_violations(dv, "ffmp_async") == [0.0]

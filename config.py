@@ -971,9 +971,9 @@ assert_search_test_seed_domains_disjoint(SEARCH_ENSEMBLE_SPEC, REEVAL_ENSEMBLE_S
 # Full output path: outputs/{scenario}/{moea_slug}/{artifact}/
 #
 # Examples (moea slug only):
-#   ffmp_async_obj8              — asynchronous curtailment, 8 objectives,
+#   ffmp_async_obj8              — asynchronous reductions, 8 objectives,
 #                                  production algo config
-#   ffmp_sync_obj8               — synchronous curtailment
+#   ffmp_sync_obj8               — synchronous reductions
 #   ffmp_8_obj8                  — variable-resolution N=8, 8 objectives
 #   ffmp_async_obj8_smoke              — dev smoke algorithm config
 #   ffmp_async_obj8_pilot42            — ad-hoc tagged run (RUN_SLUG_TAG=pilot42)

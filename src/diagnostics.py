@@ -86,7 +86,7 @@ COORDINATOR_ARTIFACT = "runtime_coordinator"
 # separate JAR in MOEAFramework-5.0/lib/ with the correct (nvars, nobjs).
 # All use the active objective set.
 #   drb_ffmp_async -> 32 DVs
-#   drb_ffmp_sync  -> 29 DVs
+#   drb_ffmp_sync  -> 32 DVs
 #   drb_ffmp_{N}   -> per-N DV count (varies with number of zones).
 # Built by workflow/00_setup_borg_jars.sh. No bare "ffmp_async" entry exists: the token
 # search below would match it inside an unregistered "ffmp_x" slug and silently

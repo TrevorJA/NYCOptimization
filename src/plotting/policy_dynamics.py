@@ -15,7 +15,7 @@ Default panels, top to bottom:
 
 The Montague target is the simulated ``mrf_target_delMontague`` series, not
 the static Decree constant: the FFMP flow-target factors (and the searched
-``montague_flow_target_reduction_*`` decision variables) lower it in drought
+Montague phased-reduction decision variables) lower it in drought
 stages, so every policy draws its own target.
 
 Inputs come from ``src.policy_simulation.load_policy_runs`` with
